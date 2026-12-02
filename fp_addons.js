@@ -5234,6 +5234,14 @@ function _startOb14(){
           if(!d||!d.ok||!d.fg||!Array.isArray(d.options)||!d.options.length) return resp;
           st.cache[cot.chave]={txt:txt,t:(guardado&&guardado.txt===txt)?guardado.t:Date.now()};
           guardaRegra(cot.cep,d.fg);
+          /* 02/12/2026 (escolha do Rodolfo): opcao mais cara E mais lenta que outra some da lista.
+             Ex.: Sao Paulo capital, onde o SEDEX sai mais barato que o PAC -- o PAC (mais caro e
+             mais lento) nao aparece. A mais barata nunca some, entao o frete gratis nao muda. */
+          var _vis=d.options.filter(function(o){
+            var p=Number(o.price), dd=Number(o.days)||0;
+            return !d.options.some(function(x){ var xd=Number(x.days)||0; return x!==o&&Number(x.price)<p&&xd>0&&dd>0&&xd<dd; });
+          });
+          if(_vis.length) d.options=_vis;
           st.Q[cot.cep]={carrier:d.carrier||'', menor:c(d.fg.menor), options:d.options.map(function(o){ return {label:String(o.label||''), real:c(o.price), tk:o.tk||''}; })};
           st.cep=cot.cep;
           var q2=st.Q[cot.cep];
