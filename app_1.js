@@ -3343,6 +3343,9 @@ function _galMiniFotos(){
   var ehR=false;
   try{ ehR=(typeof _ehRedoma==='function') && _ehRedoma(); }catch(e){}
   if(ehR){
+    /* miniatura abstrata (02/12/2026): com o botao aberto, a caixa da
+       esquerda mostra as fotos do tamanho escolhido (as do painel) */
+    try{ if(S&&S.smModo==='ab'&&typeof _abFotosPalco==='function'){ var _fa=_abFotosPalco(); if(_fa.length) return _fa; } }catch(e){}
     var r=_galMiniLista(_GAL_RED_PREFIXO);
     if(r.length) return r;          /* galeria propria: manda nela */
   }
@@ -6343,7 +6346,7 @@ function _abCard(box){
 var _AB_CARRO='<svg viewBox="0 0 64 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 24h4m44 0h4M10 24c0-5 4-7 9-8l7-6c2-1 4-2 7-2h8c4 0 7 2 9 5l3 3c4 1 7 3 7 8M14 24a4 4 0 108 0 4 4 0 10-8 0M42 24a4 4 0 108 0 4 4 0 10-8 0M22 24h20"/></svg>';
 function _abMostra(on){
   var f=document.getElementById('abForm');
-  if(!on){ if(f)f.style.display='none'; return; }
+  if(!on){ if(f)f.style.display='none'; _abPalco(); return; }
   var sec=document.getElementById('miniInclusoAISection');
   var grid=document.getElementById('inclusoBrands');
   if(!f){
@@ -6354,6 +6357,7 @@ function _abMostra(on){
   }
   _abDesenha();
   f.style.display='';
+  _abPalco();
 }
 function _abDesenha(){
   var f=document.getElementById('abForm'); if(!f) return;
@@ -6393,11 +6397,20 @@ function _abDesenha(){
   _AB_LADOS.forEach(_abPintaFoto);
   _abEstado();
 }
+/* fotos do tamanho escolhido na caixa da esquerda (o mesmo carrossel das
+   redomas); sem foto no painel, a caixa continua com a galeria de sempre */
+function _abFotosPalco(){
+  var it=_abItemSel()||_abItens()[0];
+  if(!it||!it.fotos||!it.fotos.length) return [];
+  return it.fotos.map(function(f){ return {url:_fotoUrl(f), legenda:String(it.n||'')}; });
+}
+function _abPalco(){ try{ if(typeof _galMiniAplica==='function') _galMiniAplica(); }catch(e){} }
 function _abItemSel(){ var its=_abItens(); for(var i=0;i<its.length;i++){ if(String(its[i].id)===String(_AB.sel)) return its[i]; } return null; }
 function _abTamanho(id){
   _AB.sel=id;
   document.querySelectorAll('#abForm [data-ab-sz]').forEach(function(o){ o.classList.toggle('sel',String(o.getAttribute('data-ab-sz'))===String(id)); });
   _abEstado();
+  _abPalco();
 }
 function _abCompleto(){ return !!(String(_AB.nome||'').trim()&&String(_AB.cor||'').trim()&&String(_AB.ano||'').trim()&&_abItemSel()); }
 function _abEstado(){
