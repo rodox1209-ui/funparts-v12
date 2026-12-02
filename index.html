@@ -29,24 +29,132 @@
 </script>
 <link rel="stylesheet" href="styles_1.css">
 <link rel="stylesheet" href="styles_3.css">
-<!-- Meta Pixel -- Funparts (dataset Funparts-ads / 461439063362049)
-     O <noscript> deste pixel NAO fica aqui: ele esta logo abaixo do <body>.
-     Motivo: dentro do <head> so podem existir link/style/meta/script; um <img>
-     ali faz o navegador FECHAR o head sozinho e jogar o resto no corpo. Como
-     este bloco e' a ultima coisa do head, hoje nao quebraria nada -- mas
-     quebraria no dia em que alguem colar qualquer tag depois dele. -->
+<!-- Meta Pixel -- DOIS pixels, um por operacao (02/12/2026)
+     BR: dataset Funparts-ads 461439063362049 (BM da RDX) -- regiao Brasil e EUA
+     EU: dataset Funparts Europe -- Site (BM Funparts Europe) -- regiao Europa
+     Quem decide e' a REGIAO da loja (moeda), nunca o idioma: um brasileiro lendo
+     em ingles continua Brasil; um belga que entrou pelo .com.br e escolheu a
+     Europa continua Europa.
+     Na Europa o pixel so liga DEPOIS do "Accepter" no aviso de cookies (GDPR /
+     ePrivacy). Antes disso a biblioteca da Meta nem e' baixada.
+     Todo evento sai com trackSingle: com os dois pixels carregados, um fbq('track')
+     comum iria para os dois ao mesmo tempo.
+     O <noscript> do pixel BR continua logo abaixo do <body>. -->
 <script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window,document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
+(function(w,d){
+  var PIX={BR:'461439063362049', EU:'3737909273030645'};
+  var CHAVE='fp_consent_eu', VALIDADE=1000*60*60*24*182; /* pergunta de novo a cada ~6 meses */
+  if(!w.fbq){var n=w.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments);};
+    if(!w._fbq)w._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];}
+  var lib=false, revog=false, ini={}, pv={}, ativo=null, fila=[], t0=Date.now(), pronto=false, ultimaReg=null;
+  function ls(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function carrega(){ if(lib)return; lib=true; var t=d.createElement('script'); t.async=true;
+    t.src='https://connect.facebook.net/en_US/fbevents.js'; var s=d.getElementsByTagName('script')[0]; s.parentNode.insertBefore(t,s); }
+  function regiao(){ var r=null; try{ r=(w.FP&&w.FP.region)||null; }catch(e){} return r||ls('fp_region')||null; }
+  /* 1a visita fora do .be: a regiao so e' gravada quando a deteccao termina; ate la nada dispara */
+  function decidida(){ return !!ls('fp_region') || (Date.now()-t0)>6000; }
+  function consent(){ try{ var o=JSON.parse(ls(CHAVE)||'null'); if(!o||!o.t||(Date.now()-o.t)>VALIDADE)return null; return o.v==='1'?'1':'0'; }catch(e){ return null; } }
+  function gravaConsent(v){ try{ localStorage.setItem(CHAVE,JSON.stringify({v:v,t:Date.now()})); }catch(e){} }
+  function pixelDe(r){ return r==='EU'?PIX.EU:PIX.BR; }
+  function liga(id,r){
+    carrega(); if(revog){ fbq('consent','grant'); revog=false; }
+    if(!ini[id]){ if(id===PIX.EU) fbq('set','autoConfig',false,id); fbq('init',id); ini[id]=1; }
+    if(!pv[id]){ fbq('trackSingle',id,'PageView'); pv[id]=1; }
+    ativo=id;
+    var f=fila; fila=[];
+    for(var i=0;i<f.length;i++){ if(f[i][2]===r||f[i][2]==='?') fbq('trackSingle',id,f[i][0],f[i][1]); }
+  }
+  function desliga(){ ativo=null; if(lib&&!revog){ fbq('consent','revoke'); revog=true; } }
+  function sync(){
+    if(!pronto)return;
+    var r=regiao(); if(!r||!decidida())return;
+    if(r!==ultimaReg){ fila=fila.filter(function(e){ return e[2]===r||e[2]==='?'; }); ultimaReg=r; }
+    if(r==='EU'){
+      var c=consent();
+      if(c==='1'){ escondeAviso(); liga(PIX.EU,'EU'); }
+      else{ desliga(); if(c===null) mostraAviso(); else { fila=[]; escondeAviso(); } }
+    } else { escondeAviso(); liga(PIX.BR,r); }
+  }
 
-fbq('init', '461439063362049');
-fbq('track', 'PageView');
+  /* ---------- aviso de cookies (opcao B aprovada em 02/12/2026) ---------- */
+  var TXT={
+    fr:{t:'Votre vie priv\u00e9e',p:'Cookies de mesure publicitaire (Meta). Vous choisissez.',r:'Refuser',a:'Accepter',c:'Personnaliser',e:'Essentiels',ea:'Toujours actifs',m:'Mesure publicitaire',s:'Enregistrer mon choix',l:'En savoir plus'},
+    en:{t:'Your privacy',p:'Advertising measurement cookies (Meta). Your choice.',r:'Decline',a:'Accept',c:'Customise',e:'Essential',ea:'Always on',m:'Advertising measurement',s:'Save my choice',l:'Learn more'},
+    es:{t:'Tu privacidad',p:'Cookies de medici\u00f3n publicitaria (Meta). T\u00fa eliges.',r:'Rechazar',a:'Aceptar',c:'Personalizar',e:'Esenciales',ea:'Siempre activas',m:'Medici\u00f3n publicitaria',s:'Guardar mi elecci\u00f3n',l:'Saber m\u00e1s'},
+    pt:{t:'Sua privacidade',p:'Cookies de medi\u00e7\u00e3o de an\u00fancios (Meta). Voc\u00ea escolhe.',r:'Recusar',a:'Aceitar',c:'Personalizar',e:'Essenciais',ea:'Sempre ativos',m:'Medi\u00e7\u00e3o de an\u00fancios',s:'Salvar minha escolha',l:'Saiba mais'}
+  };
+  function lang(){ var l='fr'; try{ l=(w.FP&&w.FP.lang)||ls('fp_lang')||'fr'; }catch(e){} return TXT[l]?l:'fr'; }
+  var caixa=null, toggleOn=false;
+  function css(){
+    if(d.getElementById('fpCkCss'))return;
+    var s=d.createElement('style'); s.id='fpCkCss';
+    s.textContent='#fpCk{position:fixed!important;top:auto!important;height:auto!important;min-height:0!important;max-height:none!important;transform:none!important;left:12px;right:12px;bottom:12px;box-sizing:border-box;z-index:2147483000;background:#111826;border:1px solid #2a3446;border-radius:14px;padding:14px;font-family:Barlow,sans-serif;color:#C9D1DE;box-shadow:0 10px 30px rgba(0,0,0,.55);max-width:380px;margin:0 auto}'
+      +'@media(max-width:860px){#fpCk{bottom:76px}}'
+      +'@media(min-width:861px){#fpCk{left:auto;right:20px;bottom:20px;width:380px}}'
+      +'#fpCk .ckh{display:flex;align-items:center;gap:9px;margin-bottom:6px}'
+      +'#fpCk .cki{width:24px;height:24px;border-radius:50%;background:#1E6FD9;display:flex;align-items:center;justify-content:center;flex:none}'
+      +'#fpCk .ckt{font-size:15px;font-weight:600;color:#fff;letter-spacing:.01em}'
+      +'#fpCk .ckp{font-size:13.5px;line-height:1.45;margin:0;font-weight:400}'
+      +'#fpCk .ckb{display:flex;gap:10px;margin-top:12px}'
+      +'#fpCk .ckb,#fpCk .ckl,#fpCk .ckx,#fpCk .ckrow{height:auto!important;min-height:0!important}'
+      +'#fpCk button.ck{height:auto!important;min-height:0!important;line-height:1.2;flex:1;font:600 14px Barlow,sans-serif;padding:11px 6px;border-radius:9px;cursor:pointer;border:1px solid #E8600A;letter-spacing:.02em}'
+      +'#fpCk .ckr{background:transparent;color:#FF7A1A}#fpCk .cka{background:#E8600A;color:#0B0F17}'
+      +'#fpCk .ckl{display:flex;justify-content:center;gap:16px;margin-top:10px}'
+      +'#fpCk .ckl a{font-size:12.5px;color:#5AA2F0;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0}'
+      +'#fpCk .ckx{display:none;margin-top:10px;border-top:1px solid #1f2836}'
+      +'#fpCk.open .ckx{display:block}#fpCk.open .ckb.main,#fpCk.open .ckl{display:none}'
+      +'#fpCk .ckrow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #1f2836;font-size:13.5px}'
+      +'#fpCk .ckm{font-size:12px;color:#7f8aa0}'
+      +'#fpCk .cktg{width:38px;height:22px;border-radius:11px;background:#3a4354;position:relative;border:0;cursor:pointer;flex:none}'
+      +'#fpCk .cktg i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}'
+      +'#fpCk .cktg.on{background:#1E6FD9}#fpCk .cktg.on i{left:19px}';
+    d.head.appendChild(s);
+  }
+  function mostraAviso(){
+    if(caixa&&caixa.parentNode)return;
+    if(!d.body)return;
+    css(); var T=TXT[lang()];
+    caixa=d.createElement('div'); caixa.id='fpCk'; caixa.setAttribute('role','dialog'); caixa.setAttribute('aria-label',T.t); caixa.setAttribute('translate','no');
+    caixa.innerHTML='<div class="ckh"><span class="cki"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="ckt">'+T.t+'</span></div>'
+      +'<p class="ckp">'+T.p+'</p>'
+      +'<div class="ckb main"><button class="ck ckr" data-ck="0">'+T.r+'</button><button class="ck cka" data-ck="1">'+T.a+'</button></div>'
+      +'<div class="ckl"><a data-ck="mais">'+T.c+'</a><a href="/privacidade" target="_blank" rel="noopener">'+T.l+'</a></div>'
+      +'<div class="ckx"><div class="ckrow"><span>'+T.e+'</span><span class="ckm">'+T.ea+'</span></div>'
+      +'<div class="ckrow"><span>'+T.m+'</span><button class="cktg" data-ck="tg" aria-pressed="false" aria-label="'+T.m+'"><i></i></button></div>'
+      +'<div class="ckb"><button class="ck ckr" data-ck="0">'+T.r+'</button><button class="ck cka" data-ck="salvar">'+T.s+'</button></div></div>';
+    caixa.addEventListener('click',function(ev){
+      var b=ev.target.closest?ev.target.closest('[data-ck]'):null; if(!b)return;
+      var k=b.getAttribute('data-ck');
+      if(k==='mais'){ ev.preventDefault(); caixa.className='open'; return; }
+      if(k==='tg'){ toggleOn=!toggleOn; b.className='cktg'+(toggleOn?' on':''); b.setAttribute('aria-pressed',toggleOn?'true':'false'); return; }
+      var v=(k==='1'||(k==='salvar'&&toggleOn))?'1':'0';
+      gravaConsent(v); escondeAviso(); sync();
+    });
+    d.body.appendChild(caixa);
+  }
+  function escondeAviso(){ if(caixa&&caixa.parentNode)caixa.parentNode.removeChild(caixa); caixa=null; toggleOn=false; }
+
+  w.FPPX={
+    evento:function(nome,dados){
+      var r=regiao()||'?';
+      if(ativo&&pronto&&decidida()&&ativo===pixelDe(r)){ try{ fbq('trackSingle',ativo,nome,dados||{}); }catch(e){} return; }
+      if(r==='EU'&&consent()==='0')return;           /* recusou: nada sai */
+      if(fila.length<40) fila.push([nome,dados||{},decidida()?r:'?']);
+    },
+    regiao:regiao, consent:consent,
+    /* reabre o aviso (link "Cookies" / ?cookies=1) para o cliente mudar de ideia */
+    preferencias:function(){ try{ localStorage.removeItem(CHAVE); }catch(e){} desliga(); mostraAviso(); },
+    _estado:function(){ return {ativo:ativo,fila:fila.length,ini:Object.keys(ini),reg:regiao(),consent:consent(),lib:lib}; }
+  };
+  function comeca(){
+    pronto=true;
+    try{ if(/[?&]cookies=1(&|$)/.test(location.search)) w.FPPX.preferencias(); }catch(e){}
+    sync(); setInterval(sync,700);
+  }
+  /* o fp_addons decide a regiao no DOMContentLoaded; damos um respiro para ele terminar */
+  if(d.readyState==='loading') d.addEventListener('DOMContentLoaded',function(){ setTimeout(comeca,300); });
+  else setTimeout(comeca,300);
+})(window,document);
 </script>
 <!-- Fim Meta Pixel -- Funparts -->
 </head>
@@ -1029,7 +1137,7 @@ alt=""/></noscript>
   <div class="row"><span>Funparts LTDA</span><span>CNPJ 09.579.820/0001-54</span><span>Barueri, SP</span></div>
   <div class="row"><a href="/contato">Contato</a><a href="/trocas-e-devolucoes">Trocas e devolu&ccedil;&otilde;es</a><a href="/privacidade">Privacidade</a><a href="https://instagram.com/funparts" target="_blank" rel="noopener">Instagram</a></div>
 </footer>
-<script src="app_1.js?v=24"></script>
+<script src="app_1.js?v=25"></script>
 <div id="wallModal" onclick="if(event.target===this)this.classList.remove('open')">
   <div id="wallModalBox">
     <button id="wallModalClose" onclick="document.getElementById('wallModal').classList.remove('open')">&#10005;</button>

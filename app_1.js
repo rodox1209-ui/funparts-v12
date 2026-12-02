@@ -694,6 +694,12 @@ function _fbCookie(n){
    e fechou o pedido antes disso, o fbclid que veio na URL ainda salva a
    ligacao: e' com ele que a Meta monta o mesmo identificador. */
 function _fbIds(){
+  /* 02/12/2026: cliente na Europa que NAO aceitou os cookies nao manda
+     identificador nenhum -- nem o fbclid da URL. O servidor recebe so a
+     regiao e a recusa, para nao mandar nada dele para a Meta. */
+  var _rg='BR', _ce=null;
+  try{ if(window.FPPX){ _rg=FPPX.regiao()||'BR'; _ce=FPPX.consent(); } }catch(e){}
+  if(_rg==='EU'&&_ce!=='1') return { reg:'EU', ce:'0' };
   var fbp=_fbCookie('_fbp'), fbc=_fbCookie('_fbc');
   if(!fbc){
     try{
@@ -704,9 +710,13 @@ function _fbIds(){
   var o={};
   if(fbp)o.fbp=fbp;
   if(fbc)o.fbc=fbc;
+  o.reg=_rg; if(_rg==='EU')o.ce='1';
   return o;
 }
 function _fbEvento(nome,dados){
+  /* 02/12/2026: com dois pixels (BR e EU) quem escolhe o destino e' o FPPX do
+     index.html -- pela regiao da loja e, na Europa, so depois do consentimento */
+  try{ if(window.FPPX){ FPPX.evento(nome,dados||{}); return; } }catch(e){}
   if(!_fbOk())return;
   try{ fbq('track',nome,dados||{}); }catch(e){}
 }
