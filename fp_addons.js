@@ -4981,3 +4981,332 @@ function _startOb14(){
   function inicia(){ aplica(); servidor(); setInterval(aplica,15000); setInterval(servidor,300000); }
   if(document.readyState!=='loading') setTimeout(inicia,300); else document.addEventListener('DOMContentLoaded',function(){ setTimeout(inicia,300); });
 })();
+
+/* ===================== FRETE GRATIS POR REGIAO (02/12/2026) =====================
+   So Brasil. A regra (minimo por estado, teto do Nordeste, ligado/desligado) mora no
+   servidor: o /fg diz a regra do CEP e o /frete devolve cada opcao com o preco real e
+   um carimbo assinado. Aqui a tela so mostra:
+   - a faixa no carrinho ("Frete gratis a partir de...", "Faltam R$ X", "Voce ganhou");
+   - a lista de frete com o preco real riscado e o valor que o cliente paga;
+   - o aviso de que cupom e frete gratis nao somam.
+   Quem decide o valor cobrado e' o servidor, no fechamento, com o carimbo que vai junto
+   do pedido. Sem resposta do /fg (ou regra desligada) nada disto aparece.
+   De quebra, uma escolha so de entrega para as duas listas de frete (a da tela "Escolha
+   o frete" e a da tela "Seus dados"): o que esta marcado e' o que vai no pedido, e o
+   frete e' sempre o do CEP do endereco.
+   Fonte so em ASCII (\u) de proposito. */
+(function(){
+  var API=(typeof API_FUNPARTS!=='undefined')?API_FUNPARTS:'https://funparts-ai-proxy.rodox1209.workers.dev';
+  var RET='RETIRAR NA F\u00c1BRICA';
+  var st={cfg:null, regras:{}, Q:{}, cache:{}, cep:'', sel:null, pedindo:{}};
+  var T={
+    pt:{apartir:'<b>Frete gr\u00e1tis</b> a partir de {g} <span class="fg-sp">(SP: {s})</span>', falta:'Faltam <b>{v}</b> para <b>frete gr\u00e1tis</b>',
+        ganhou:'<b>Voc\u00ea ganhou frete gr\u00e1tis</b>', paga:'A Funparts paga <b>{v}</b> do seu frete', pagaAte:'A Funparts paga at\u00e9 <b>{v}</b> do seu frete',
+        gratis:'Frete gr\u00e1tis', cupom:'Cupom e frete gr\u00e1tis n\u00e3o somam. Com o cupom aplicado, o frete volta ao valor normal. Para ter frete gr\u00e1tis, remova o cupom.', tot:'Total com frete'},
+    en:{apartir:'<b>Free shipping</b> from {g} <span class="fg-sp">(SP: {s})</span>', falta:'Add <b>{v}</b> more for <b>free shipping</b>',
+        ganhou:'<b>You got free shipping</b>', paga:'Funparts pays <b>{v}</b> of your shipping', pagaAte:'Funparts pays up to <b>{v}</b> of your shipping',
+        gratis:'Free shipping', cupom:'Coupons and free shipping cannot be combined. With the coupon applied, shipping goes back to the regular price. To get free shipping, remove the coupon.', tot:'Total with shipping'},
+    es:{apartir:'<b>Env\u00edo gratis</b> a partir de {g} <span class="fg-sp">(SP: {s})</span>', falta:'Faltan <b>{v}</b> para <b>env\u00edo gratis</b>',
+        ganhou:'<b>Ganaste env\u00edo gratis</b>', paga:'Funparts paga <b>{v}</b> de tu env\u00edo', pagaAte:'Funparts paga hasta <b>{v}</b> de tu env\u00edo',
+        gratis:'Env\u00edo gratis', cupom:'El cup\u00f3n y el env\u00edo gratis no se suman. Con el cup\u00f3n aplicado, el env\u00edo vuelve al valor normal. Para tener env\u00edo gratis, quita el cup\u00f3n.', tot:'Total con env\u00edo'},
+    fr:{apartir:'<b>Livraison offerte</b> \u00e0 partir de {g} <span class="fg-sp">(SP : {s})</span>', falta:'Plus que <b>{v}</b> pour la <b>livraison offerte</b>',
+        ganhou:'<b>Livraison offerte</b>', paga:'Funparts paie <b>{v}</b> de votre livraison', pagaAte:'Funparts paie jusqu\u2019\u00e0 <b>{v}</b> de votre livraison',
+        gratis:'Livraison offerte', cupom:'Le coupon et la livraison offerte ne se cumulent pas. Avec le coupon, la livraison revient au tarif normal. Pour la livraison offerte, retirez le coupon.', tot:'Total avec livraison'}
+  };
+  function lang(){ try{ return (window.FP&&FP.lang)||'pt'; }catch(e){ return 'pt'; } }
+  function t(k){ return (T[lang()]||T.pt)[k]||T.pt[k]; }
+  function BR(){ try{ return ((window.FP&&FP.region)||'BR')==='BR'; }catch(e){ return true; } }
+  function ativo(){ return !!(st.cfg&&st.cfg.ativo)&&BR(); }
+  function c(v){ return Math.round((Number(v)||0)*100); }
+  function brl(cents){ return 'R$ '+(cents/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function brl0(cents){ return (cents%100===0)?('R$ '+(cents/100).toLocaleString('pt-BR')):brl(cents); }
+  function dig(s){ return String(s==null?'':s).replace(/\D/g,''); }
+  function sub(){ try{ return c(window._cartTotal()); }catch(e){ return 0; } }
+  function cupom(){ try{ return !!window._cupom; }catch(e){ return false; } }
+  function el(id){ return document.getElementById(id); }
+  function visivel(e){ return !!(e&&e.getClientRects&&e.getClientRects().length); }
+
+  function css(){
+    if(el('fgCss')) return;
+    var s=document.createElement('style'); s.id='fgCss';
+    s.textContent='.fg-c{border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:12px 13px;margin:0 0 14px;background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.45;color:#eee}'+
+      '.fg-c b{color:#fff}.fg-c .fg-ic{margin-right:7px}.fg-c .fg-sp{opacity:.7}'+
+      '.fg-c.ok{border-color:rgba(46,204,113,.55);background:rgba(46,204,113,.08);color:#5fe08f}.fg-c.ok b{color:#5fe08f}'+
+      '.fg-bar{height:4px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:9px;overflow:hidden}.fg-bar i{display:block;height:100%;background:#e07b00;border-radius:4px;transition:width .3s}'+
+      '.fg-de{color:#777;text-decoration:line-through;font-weight:400;font-size:12px;margin-right:8px;white-space:nowrap}'+
+      '.fg-gr{color:#5fe08f;font-weight:700;white-space:nowrap}'+
+      '.fg-av{font-size:11.5px;color:#e9a24a;margin:8px 0 0;line-height:1.45}';
+    (document.head||document.documentElement).appendChild(s);
+  }
+
+  /* ---------- a regra ---------- */
+  function conta(cep,realC,menorC){
+    var r=st.regras[cep]||null, o={cob:realC,abs:0,ok:false,falta:0};
+    if(!ativo()||!r||r.min==null||cupom()) return o;
+    var S=sub(), M=c(r.min);
+    if(S<M){ o.falta=M-S; return o; }
+    if(!(menorC>0)||menorC>realC) menorC=realC;
+    var s=(r.teto==null)?menorC:Math.min(menorC,c(r.teto));
+    o.ok=true; o.cob=Math.max(0,realC-s); o.abs=realC-o.cob; return o;
+  }
+  function guardaRegra(cep,g){
+    if(!g) return;
+    st.cfg={ativo:!!g.ativo, sp:g.sp, geral:g.geral};
+    if(cep&&cep.length===8) st.regras[cep]={uf:g.uf, grupo:g.grupo, min:g.min, teto:g.teto};
+  }
+  function pede(cep){
+    var k=cep||'-';
+    if(st.pedindo[k]) return; st.pedindo[k]=1;
+    try{
+      _of.call(window,API+'/fg'+(cep?('?cep='+cep):''),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
+        st.pedindo[k]=0;
+        if(d&&d.ok){ guardaRegra(cep,d); pinta(); }
+      }).catch(function(){ st.pedindo[k]=0; });
+    }catch(e){ st.pedindo[k]=0; }
+  }
+  /* o CEP que vale agora: o do endereco quando o formulario esta na tela; senao o da tela de frete */
+  function cepAtual(){
+    var f=dig((el('fCep')||{}).value), p=dig((el('fpCep')||{}).value);
+    if(f.length===8&&visivel(el('cartFoot2'))) return f;
+    if(p.length===8) return p;
+    if(f.length===8) return f;
+    return st.cep||'';
+  }
+
+  /* ---------- os itens da cotacao: os mesmos nas duas telas ---------- */
+  function dimDe(i){
+    if(i&&i.cfg){ if(i.cfg.legoDim) return i.cfg.legoDim; if(i.cfg.quadroDim) return i.cfg.quadroDim; if(i.cfg.dim) return i.cfg.dim; }
+    if(i&&i.dim) return i.dim;
+    var txt=((i&&i.sub)||'')+' '+(((i&&i.linhas)||[]).join(' '));
+    var m=txt.match(/\d{1,3}(?:[.,]\d)?\s*[\u00c3\u0083\u00c2\u0097x]\s*\d{1,3}(?:[.,]\d)?\s*cm/i);
+    return m?m[0]:'';
+  }
+  function itens(){
+    return (window.CART||[]).map(function(i){
+      var rid=(i.cfg&&i.cfg.redoma_id)||null, sm=(i.cfg&&i.cfg.redoma_sm)||null, o={dim:dimDe(i),qty:1};
+      if(sm&&sm.l) o.redoma_sm={l:sm.l,p:sm.p,a:sm.a}; else if(rid) o.redoma_id=rid;
+      return o;
+    }).filter(function(x){ return x.dim||x.redoma_id||x.redoma_sm; });
+  }
+
+  /* ---------- a escolha de entrega ---------- */
+  function nomeDe(o){ var n=o.getAttribute('data-nome'); if(n) return n; var e=o.querySelector('.fp-frete-nome'); return e?String(e.textContent||''):''; }
+  function ehRet(o){ return o.getAttribute('data-retirada')==='1'||nomeDe(o)===RET; }
+  function acha(q,label){ if(!q) return null; for(var k=0;k<q.options.length;k++) if(q.options[k].label===label) return q.options[k]; return null; }
+  function linhas(){ return document.querySelectorAll('#fpFreteOpts .fp-frete-opt'); }
+  function temLinha(label){ var ls=linhas(); for(var k=0;k<ls.length;k++) if(!ehRet(ls[k])&&nomeDe(ls[k])===label) return true; return false; }
+  function sincroniza(){
+    if(!BR()) return;
+    var q=st.Q[st.cep];
+    try{
+      if(q&&st.sel&&st.sel.ret){
+        if(window.FP) FP.frete=null;
+        window._freteEscolhido={label:RET,price:0,carrier:null,currency:'BRL'};
+      } else if(q&&st.sel&&st.sel.label){
+        var o=acha(q,st.sel.label);
+        var ha=false, ls0=linhas(); for(var z=0;z<ls0.length;z++) if(!ehRet(ls0[z])){ ha=true; break; }
+        if(!ha){ /* lista sendo redesenhada: espera a proxima passada */ }
+        else if(o&&temLinha(o.label)){
+          var v=conta(st.cep,o.real,q.menor).cob/100;
+          if(window.FP) FP.frete={price:v,label:o.label,carrier:q.carrier||'',currency:'R$',region:'BR'};
+          window._freteEscolhido={label:o.label,price:v,carrier:q.carrier||'',currency:'R$'};
+        } else {
+          /* a opcao escolhida nao existe mais (CEP novo, lista limpa): o cliente escolhe de novo */
+          var era=st.sel.label; st.sel=null;
+          if(window.FP&&FP.frete&&FP.frete.label===era) FP.frete=null;
+          if(window._freteEscolhido&&window._freteEscolhido.label===era) window._freteEscolhido=null;
+        }
+      }
+    }catch(e){}
+    pinta();
+  }
+
+  /* ---------- desenho ---------- */
+  function poe(e,h){ if(e&&e.getAttribute('data-fg')!==h){ e.innerHTML=h; e.setAttribute('data-fg',h); } }
+  function pintaListas(){
+    var q=st.Q[st.cep]; if(!q||!BR()) return;
+    var ls=linhas(), k, freteSel=null;
+    for(k=0;k<ls.length;k++){
+      var o=ls[k];
+      if(ehRet(o)){ if(st.sel) o.classList.toggle('on',!!st.sel.ret); continue; }
+      var op=acha(q,nomeDe(o)); if(!op) continue;
+      var r=conta(st.cep,op.real,q.menor);
+      if(st.sel) o.classList.toggle('on',!st.sel.ret&&st.sel.label===op.label);
+      if(o.hasAttribute('data-preco')&&o.getAttribute('data-preco')!==String(r.cob/100)) o.setAttribute('data-preco',String(r.cob/100));
+      var pc=o.querySelector('.fp-frete-preco');
+      poe(pc,(r.cob<op.real)?('<span class="fg-de">'+brl(op.real)+'</span>'+(r.cob===0?('<span class="fg-gr">'+t('gratis')+'</span>'):brl(r.cob))):brl(op.real));
+      if(st.sel&&!st.sel.ret&&st.sel.label===op.label) freteSel=r.cob;
+    }
+    if(st.sel&&st.sel.ret) freteSel=0;
+    /* a linha "Total com frete" da tela de frete */
+    var cx=document.querySelector('#cartFoot #fpFreteOpts');
+    if(cx&&freteSel!=null&&cx.querySelector('.fp-frete-opt')){
+      var tl=cx.querySelector('.fp-frete-tot');
+      if(!tl){ tl=document.createElement('div'); tl.className='fp-frete-tot'; tl.id='fpFreteTot'; cx.appendChild(tl); }
+      var rot=''; try{ rot=FP.t('frete.totalShip'); }catch(e){} if(!rot||rot==='frete.totalShip') rot=t('tot');
+      poe(tl,'<span>'+rot+'</span><span>'+brl(sub()+freteSel)+'</span>');
+    }
+    var outras=document.querySelectorAll('#cartFoot2 .fp-frete-tot');
+    for(k=0;k<outras.length;k++){ try{ outras[k].parentNode.removeChild(outras[k]); }catch(e){} }
+    try{ if(typeof window._fpFreteAtualizaTot==='function') window._fpFreteAtualizaTot(); }catch(e){}
+  }
+  function faixa(){
+    var foot=el('cartFoot'); if(!foot) return;
+    var b=el('fgCart'), note=foot.querySelector('.cart-note'), h='', ok=false;
+    if(ativo()&&(window.CART||[]).length&&!cupom()){
+      var cep=cepAtual(), r=cep?st.regras[cep]:null;
+      if(cep&&cep.length===8&&!r) pede(cep);
+      if(!r){ h='<span class="fg-ic">\ud83d\ude9a</span>'+t('apartir').replace('{g}',brl0(c(st.cfg.geral))).replace('{s}',brl0(c(st.cfg.sp))); }
+      else if(r.min!=null){
+        var S=sub(), M=c(r.min);
+        if(S<M){ h='<span class="fg-ic">\ud83d\ude9a</span>'+t('falta').replace('{v}',brl(M-S))+'<div class="fg-bar"><i style="width:'+Math.max(4,Math.min(100,Math.round(S/M*100)))+'%"></i></div>'; }
+        else {
+          ok=true;
+          var q=st.Q[cep], teto=(r.teto==null)?null:c(r.teto);
+          if(teto==null||(q&&q.menor<=teto)) h='<span class="fg-ic">\u2713</span>'+t('ganhou');
+          else h='<span class="fg-ic">\u2713</span>'+t(q?'paga':'pagaAte').replace('{v}',brl(teto));
+        }
+      }
+    }
+    if(!h){ if(b&&b.parentNode) b.parentNode.removeChild(b); if(note&&note.getAttribute('data-fg')==='1'){ note.style.display=''; note.removeAttribute('data-fg'); } return; }
+    css();
+    if(!b){ b=document.createElement('div'); b.id='fgCart'; var tot=foot.querySelector('.cart-tot'); if(tot) foot.insertBefore(b,tot); else foot.insertBefore(b,foot.firstChild); }
+    var cls='fg-c'+(ok?' ok':''); if(b.className!==cls) b.className=cls;
+    poe(b,h);
+    if(note&&note.style.display!=='none'){ note.style.display='none'; note.setAttribute('data-fg','1'); }
+  }
+  function avisoCupom(){
+    var box=el('fpCup'), a=el('fgAv');
+    var r=st.regras[cepAtual()]||null;
+    var quer=ativo()&&cupom()&&!!box&&box.style.display!=='none'&&!(r&&r.min==null);
+    if(!quer){ if(a&&a.parentNode) a.parentNode.removeChild(a); return; }
+    css();
+    if(!a||a.parentNode!==box){ if(a&&a.parentNode) a.parentNode.removeChild(a); a=document.createElement('div'); a.id='fgAv'; a.className='fg-av'; box.appendChild(a); }
+    poe(a,'\u26a0 '+t('cupom'));
+  }
+  function pinta(){
+    try{ if(st.cfg&&st.cfg.ativo) css(); }catch(e){}
+    try{ pintaListas(); }catch(e){}
+    try{ faixa(); }catch(e){}
+    try{ avisoCupom(); }catch(e){}
+  }
+
+  /* ---------- rede: cotacao e pedido ---------- */
+  function carimboDoPedido(b){
+    if(!BR()) return '';
+    var q=st.Q[dig(b.cliente&&b.cliente.cep)]; if(!q) return '';
+    var f=(window.FP&&FP.frete&&FP.frete.price!=null)?FP.frete:b.frete;
+    var o=(f&&f.label)?acha(q,f.label):null;
+    return (o&&o.tk)||'';
+  }
+  var _of=window.fetch;
+  window.fetch=function(input,init){
+    var u=''; try{ u=(typeof input==='string')?input:((input&&input.url)||''); }catch(e){}
+    var post=!!(init&&init.body&&String(init.method||'').toUpperCase()==='POST');
+    try{
+      if(post&&/\/pedido(\?|$)/.test(u)){
+        var b=JSON.parse(init.body);
+        if(b&&Array.isArray(b.itens)){
+          var tk=carimboDoPedido(b);
+          if(tk){ b.frete_tk=tk; init=Object.assign({},init,{body:JSON.stringify(b)}); }
+        }
+      }
+    }catch(e){}
+    var cot=null;
+    try{
+      if(post&&/\/frete(\?|$)/.test(u)&&BR()){
+        var q=JSON.parse(init.body);
+        if(q&&q.region==='BR'&&Array.isArray(q.items)){
+          var it=itens(); if(it.length) q.items=it;
+          init=Object.assign({},init,{body:JSON.stringify(q)});
+          cot={cep:dig(q.postal_code||q.cep), chave:dig(q.postal_code||q.cep)+'|'+JSON.stringify(q.items)};
+        }
+      }
+    }catch(e){ cot=null; }
+    if(!cot) return _of.apply(this,arguments.length>1?[input,init]:[input]);
+    var guardado=st.cache[cot.chave], p;
+    if(guardado&&(Date.now()-guardado.t)<600000) p=Promise.resolve(new Response(guardado.txt,{status:200,headers:{'Content-Type':'application/json'}}));
+    else p=_of.call(this,input,init);
+    return p.then(function(resp){
+      try{
+        return resp.clone().text().then(function(txt){
+          var d=null; try{ d=JSON.parse(txt); }catch(e){}
+          if(!d||!d.ok||!d.fg||!Array.isArray(d.options)||!d.options.length) return resp;
+          st.cache[cot.chave]={txt:txt,t:(guardado&&guardado.txt===txt)?guardado.t:Date.now()};
+          guardaRegra(cot.cep,d.fg);
+          st.Q[cot.cep]={carrier:d.carrier||'', menor:c(d.fg.menor), options:d.options.map(function(o){ return {label:String(o.label||''), real:c(o.price), tk:o.tk||''}; })};
+          st.cep=cot.cep;
+          var q2=st.Q[cot.cep];
+          d.options.forEach(function(o){ o.cheio=o.price; o.price=conta(cot.cep,c(o.price),q2.menor).cob/100; delete o.tk; });
+          setTimeout(sincroniza,0); setTimeout(sincroniza,150); setTimeout(sincroniza,600);
+          return new Response(JSON.stringify(d),{status:resp.status,statusText:resp.statusText,headers:{'Content-Type':'application/json'}});
+        }).catch(function(){ return resp; });
+      }catch(e){ return resp; }
+    });
+  };
+
+  /* ---------- ganchos ---------- */
+  /* qualquer clique numa opcao de entrega: vale para as duas listas */
+  document.addEventListener('click',function(e){
+    var o=null; try{ o=(e.target&&e.target.closest)?e.target.closest('.fp-frete-opt'):null; }catch(err){}
+    if(!o||!BR()||!st.Q[st.cep]) return;
+    st.sel=ehRet(o)?{ret:true}:{label:nomeDe(o)};
+    setTimeout(sincroniza,0);
+  },false);
+  /* CEP digitado: busca a regra para escrever a faixa certa antes mesmo de calcular */
+  document.addEventListener('input',function(e){
+    var a=e.target; if(!a||(a.id!=='fpCep'&&a.id!=='fCep')||!BR()) return;
+    var d=dig(a.value); if(d.length===8&&!st.regras[d]) pede(d); else pinta();
+  },true);
+  /* a lista da tela "Seus dados" respeita o que foi escolhido na tela do frete */
+  function envolveRender(){
+    try{
+      var o=window._fpFreteRender;
+      if(typeof o!=='function'||o.__fg) return;
+      var f=function(options,carrier,currency){
+        try{
+          if(BR()&&st.sel&&Array.isArray(options)&&st.Q[st.cep]){
+            if(st.sel.ret) window._freteEscolhido={label:RET,price:0,carrier:null,currency:'BRL'};
+            else for(var k=0;k<options.length;k++) if(options[k].label===st.sel.label){
+              window._freteEscolhido={label:options[k].label,price:options[k].price,carrier:carrier||'superfrete',currency:currency||'R$'}; break; }
+          }
+        }catch(e){}
+        var r=o.apply(this,arguments);
+        try{
+          if(BR()&&st.Q[st.cep]){ var fe=window._freteEscolhido; if(fe&&fe.label) st.sel=(fe.label===RET)?{ret:true}:{label:fe.label}; sincroniza(); }
+        }catch(e){}
+        return r;
+      };
+      f.__fg=1; if(o.__fpTot) f.__fpTot=1; window._fpFreteRender=f;
+    }catch(e){}
+  }
+  var _cr=window._cartRender;
+  window._cartRender=function(){
+    var r=(typeof _cr==='function')?_cr.apply(this,arguments):undefined;
+    try{ sincroniza(); }catch(e){}
+    return r;
+  };
+  var _cp=window.carrinhoPasso;
+  if(typeof _cp==='function'){
+    window.carrinhoPasso=function(n){
+      var r=_cp.apply(this,arguments);
+      try{
+        if(BR()){
+          /* tela "Seus dados": o CEP ja digitado no frete vai para o endereco (o cliente pode trocar) */
+          var f=el('fCep'), p=dig((el('fpCep')||{}).value);
+          if(n===2&&f&&visivel(el('cartFoot2'))&&!dig(f.value)&&p.length===8&&st.Q[p]){
+            f.value=p.slice(0,5)+'-'+p.slice(5);
+            f.dispatchEvent(new Event('input',{bubbles:true}));
+          }
+          sincroniza(); setTimeout(sincroniza,200);
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+  var _ab=window.abrirCarrinho;
+  if(typeof _ab==='function') window.abrirCarrinho=function(){ var r=_ab.apply(this,arguments); try{ pede(''); pinta(); }catch(e){} return r; };
+  function inicia(){ envolveRender(); pede(''); pinta(); setInterval(function(){ pede(''); },300000); }
+  setTimeout(envolveRender,1300); setTimeout(envolveRender,2700);
+  if(document.readyState!=='loading') setTimeout(inicia,350); else document.addEventListener('DOMContentLoaded',function(){ setTimeout(inicia,350); });
+})();
