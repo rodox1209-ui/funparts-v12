@@ -3495,6 +3495,7 @@ function _aplicaCatalogoBanco(c){
     Object.keys(REDOMA_CATALOG).forEach(function(k){ delete REDOMA_CATALOG[k]; });
     if(c.redoma) Object.keys(c.redoma).forEach(function(k){ REDOMA_CATALOG[k]=c.redoma[k]; });
     REDOMA_SM=c.redoma_sm||null;
+    REDOMA_AB=c.redoma_ab||null;   /* miniatura abstrata (02/12/2026) */
     _mostraCardRedoma();
     var _ibR=document.getElementById('inclusoBrands');
     if(_ehRedoma() && _ibR) renderInclusoBrands();
@@ -3996,7 +3997,9 @@ function _abreProdutoIncluso(it,b,i){
   if(th)th.style.display='none';
   // ficha tecnica
   var d=document.getElementById('ip2Desc');
-  if(d && _ehRedoma()){
+  if(d && _ehRedoma() && it.ab){
+    d.innerHTML=_abFicha(it,b);   /* miniatura abstrata: veiculo, cor, ano, fotos, prazo */
+  } else if(d && _ehRedoma()){
     /* a redoma tem ficha propria: medida, material e o texto de venda que o
        Rodolfo escreve no painel. Nada de escala, moldura ou miniatura. */
     d.innerHTML='<div style="display:flex;flex-direction:column;gap:7px;">'
@@ -4652,7 +4655,7 @@ function _cartMontaItem(){
       id:'it'+Date.now()+Math.random().toString(36).slice(2,7),
       via:'catalogo', tipo:'redoma',
       titulo:r.n, sub:(S.incBrand||S.incBrandSel||''),
-      linhas:[_med, (r.sm&&r.sm.imp)?('Impress\u00e3o UV no fundo ('+r.sm.l+' \u00d7 '+r.sm.a+' cm) \u2014 '+((r.sm.img)?'imagem enviada':'imagem a enviar pelo cliente')):'',
+      linhas:r.ab?_abLinhas(r):[_med, (r.sm&&r.sm.imp)?('Impress\u00e3o UV no fundo ('+r.sm.l+' \u00d7 '+r.sm.a+' cm) \u2014 '+((r.sm.img)?'imagem enviada':'imagem a enviar pelo cliente')):'',
               'Enviada desmontada \u2014 montagem por encaixe',
               'Produ\u00e7\u00e3o em 7 dias \u00fateis'].filter(function(x){return !!x;}),
       preco:r.p,
@@ -4664,7 +4667,9 @@ function _cartMontaItem(){
       _imgFundo:(r.sm&&r.sm.imp&&r.sm.img)||null,
       cfg:{ redoma_id:r.id, redoma_sm:(r.sm?{l:r.sm.l,p:r.sm.p,a:r.sm.a,imp:(r.sm.imp?1:0)}:null), categoria:(S.incBrand||S.incBrandSel||''),
             produto:r.n, medida:_med, larg:r.larg, prof:r.prof, alt:r.alt,
-            preco:r.p }
+            preco:r.p,
+            /* miniatura abstrata: o veiculo do cliente e as chaves das fotos */
+            redoma_ab:(r.ab?{nome:r.ab.nome,cor:r.ab.cor,ano:r.ab.ano,escala:r.ab.escala,fotos:Object.assign({},r.ab.fotos||{}),tok:r.ab.tok}:undefined) }
     };
   }
   var catalogo=(S.tipo==='mini'&&S.miniChoice==='incluso'&&S.incProduto);
@@ -4747,6 +4752,7 @@ function adicionarAoCarrinho(){
   _cartPulse();
   _cartToast(it.titulo);
   if(typeof _botoesResumo==='function')_botoesResumo(true);
+  if(it.cfg&&it.cfg.redoma_ab){ try{ _abNovo(); }catch(e){} }
   _cartThumb(src,function(thumb){
     if(!thumb)return;
     var alvo=CART.filter(function(x){return x.id===it.id;})[0];
@@ -4843,6 +4849,8 @@ function _cartAssina(i){
        configuracao inteira quando e' quadro personalizado. A foto e o id da
        linha ficam de fora de proposito -- dois quadros montados exatamente
        iguais SAO o mesmo produto para quem esta comprando. */
+    /* miniatura abstrata: cada carro e' um produto (o mesmo carro repetido, nao) */
+    if(c.redoma_ab&&c.redoma_ab.tok)return 'rab|'+c.redoma_id+'|'+c.redoma_ab.tok;
     if(c.redoma_sm&&c.redoma_sm.l)return 'rsm|'+c.redoma_sm.l+'x'+c.redoma_sm.p+'x'+c.redoma_sm.a+(c.redoma_sm.imp?'|imp':'');
     if(c.redoma_id!=null&&c.redoma_id!=='')return 'r'+c.redoma_id;
     if(c.produto_id!=null&&c.produto_id!=='')return 'p'+c.produto_id;
@@ -6194,6 +6202,312 @@ function _rascEnvia(){
 })();
 
 
+/* =============== REDOMA COM MINIATURA ABSTRATA (02/12/2026) ===============
+   Terceiro cartao na tela das redomas, abaixo de "Redoma pronta" e
+   "Personalize". O cliente escolhe o tamanho (os produtos da categoria
+   marcada como "miniatura abstrata" no painel: 1:43 e 1:24), escreve nome,
+   cor e ano do veiculo e pode mandar tres fotos (frente, lateral, traseira).
+   De onde vem o que aparece:
+     . tamanhos, medidas, precos (R$ e euro) e fotos do produto: do /catalogo
+       (redoma_ab), que o painel controla -- e' cadastro de redoma comum, numa
+       categoria marcada como "miniatura abstrata"
+     . o preco cobrado: o servidor busca pelo id da redoma, como em qualquer
+       redoma pronta; o navegador so mostra
+   As fotos sao opcionais (escolha do Rodolfo): sobem para o servidor assim
+   que o cliente escolhe, e so a chave vai no pedido. Sem foto a compra segue;
+   a producao pede depois pelo WhatsApp. Fonte so em ASCII (\u) de proposito. */
+var REDOMA_AB=null;
+var _AB={sel:null,nome:'',cor:'',ano:'',fotos:{},tok:''};
+var _AB_LADOS=['frente','lateral','traseira'];
+var _AB_PRAZO=10;
+function _abLang(){ var l='pt'; try{ l=(window.FP&&FP.lang)||'pt'; }catch(e){} return ({pt:1,en:1,es:1,fr:1})[l]?l:'pt'; }
+var _AB_T={
+  pt:{tt:'Redoma com miniatura abstrata',sb:'Seu carro ou moto em miniatura exclusiva',de:'a partir de',tam:'Escolha o tamanho',esc:'Escala',red:'Redoma',
+      vei:'Qual o seu ve\u00edculo?',nome:'Nome do ve\u00edculo',cor:'Cor',ano:'Ano',fotos:'Fotos do ve\u00edculo',opc:'(opcional)',
+      frente:'Frente',lateral:'Lateral',traseira:'Traseira',dica:'Toque para enviar. Se preferir, mande depois da compra pelo WhatsApp.',
+      sobe:'Enviando\u2026',erro:'N\u00e3o consegui enviar esta foto. Toque para tentar de novo.',sua:'Sua redoma',
+      s1:'Miniatura exclusiva, modelada a partir das fotos do seu ve\u00edculo',s2:'Pintada na cor do seu carro',s3:'Redoma de acr\u00edlico cristal com base',s4:'Produzida sob encomenda \u00b7 {d} dias \u00fateis',
+      falta:'Preencha nome, cor e ano do ve\u00edculo para continuar.',cont:'Continuar \u2192',
+      fVei:'Ve\u00edculo',fCor:'Cor',fAno:'Ano',fFotos:'Fotos do ve\u00edculo',fEnv:'enviadas',fAenv:'a enviar pelo WhatsApp',fPrazo:'Prazo de produ\u00e7\u00e3o',fDias:'{d} dias \u00fateis',fMed:'Medida da redoma',fCat:'Categoria'},
+  en:{tt:'Display case with abstract miniature',sb:'Your car or motorbike as an exclusive miniature',de:'from',tam:'Choose the size',esc:'Scale',red:'Case',
+      vei:'What is your vehicle?',nome:'Vehicle name',cor:'Colour',ano:'Year',fotos:'Vehicle photos',opc:'(optional)',
+      frente:'Front',lateral:'Side',traseira:'Rear',dica:'Tap to upload. If you prefer, send them after checkout on WhatsApp.',
+      sobe:'Uploading\u2026',erro:'This photo could not be sent. Tap to try again.',sua:'Your display case',
+      s1:'Exclusive miniature, modelled from photos of your vehicle',s2:'Painted in your car\u2019s colour',s3:'Crystal acrylic case with base',s4:'Made to order \u00b7 {d} business days',
+      falta:'Fill in the vehicle name, colour and year to continue.',cont:'Continue \u2192',
+      fVei:'Vehicle',fCor:'Colour',fAno:'Year',fFotos:'Vehicle photos',fEnv:'sent',fAenv:'to be sent on WhatsApp',fPrazo:'Production time',fDias:'{d} business days',fMed:'Case size',fCat:'Category'},
+  es:{tt:'Vitrina con miniatura abstracta',sb:'Tu coche o moto en miniatura exclusiva',de:'desde',tam:'Elige el tama\u00f1o',esc:'Escala',red:'Vitrina',
+      vei:'\u00bfCu\u00e1l es tu veh\u00edculo?',nome:'Nombre del veh\u00edculo',cor:'Color',ano:'A\u00f1o',fotos:'Fotos del veh\u00edculo',opc:'(opcional)',
+      frente:'Frente',lateral:'Lateral',traseira:'Trasera',dica:'Toca para enviar. Si prefieres, env\u00edalas despu\u00e9s de la compra por WhatsApp.',
+      sobe:'Enviando\u2026',erro:'No se pudo enviar esta foto. Toca para intentarlo de nuevo.',sua:'Tu vitrina',
+      s1:'Miniatura exclusiva, modelada a partir de las fotos de tu veh\u00edculo',s2:'Pintada en el color de tu coche',s3:'Vitrina de acr\u00edlico cristal con base',s4:'Hecha por encargo \u00b7 {d} d\u00edas h\u00e1biles',
+      falta:'Completa nombre, color y a\u00f1o del veh\u00edculo para continuar.',cont:'Continuar \u2192',
+      fVei:'Veh\u00edculo',fCor:'Color',fAno:'A\u00f1o',fFotos:'Fotos del veh\u00edculo',fEnv:'enviadas',fAenv:'a enviar por WhatsApp',fPrazo:'Plazo de producci\u00f3n',fDias:'{d} d\u00edas h\u00e1biles',fMed:'Medida de la vitrina',fCat:'Categor\u00eda'},
+  fr:{tt:'Vitrine avec miniature abstraite',sb:'Votre voiture ou moto en miniature exclusive',de:'\u00e0 partir de',tam:'Choisissez la taille',esc:'\u00c9chelle',red:'Vitrine',
+      vei:'Quel est votre v\u00e9hicule\u00a0?',nome:'Nom du v\u00e9hicule',cor:'Couleur',ano:'Ann\u00e9e',fotos:'Photos du v\u00e9hicule',opc:'(facultatif)',
+      frente:'Avant',lateral:'Profil',traseira:'Arri\u00e8re',dica:'Touchez pour envoyer. Si vous pr\u00e9f\u00e9rez, envoyez-les apr\u00e8s l\u2019achat sur WhatsApp.',
+      sobe:'Envoi\u2026',erro:'Cette photo n\u2019a pas pu \u00eatre envoy\u00e9e. Touchez pour r\u00e9essayer.',sua:'Votre vitrine',
+      s1:'Miniature exclusive, mod\u00e9lis\u00e9e \u00e0 partir des photos de votre v\u00e9hicule',s2:'Peinte dans la couleur de votre voiture',s3:'Vitrine en acrylique cristal avec socle',s4:'Fabriqu\u00e9e sur commande \u00b7 {d} jours ouvr\u00e9s',
+      falta:'Indiquez le nom, la couleur et l\u2019ann\u00e9e du v\u00e9hicule pour continuer.',cont:'Continuer \u2192',
+      fVei:'V\u00e9hicule',fCor:'Couleur',fAno:'Ann\u00e9e',fFotos:'Photos du v\u00e9hicule',fEnv:'envoy\u00e9es',fAenv:'\u00e0 envoyer sur WhatsApp',fPrazo:'D\u00e9lai de fabrication',fDias:'{d} jours ouvr\u00e9s',fMed:'Taille de la vitrine',fCat:'Cat\u00e9gorie'}
+};
+function _abT(k){ var L=_AB_T[_abLang()]||_AB_T.pt; var v=(L[k]!=null)?L[k]:_AB_T.pt[k]; return String(v).replace('{d}',_AB_PRAZO); }
+/* os tamanhos a venda nesta regiao (o fp_addons ja trocou o preco pelo euro
+   na Europa e tirou o que nao tem euro) */
+function _abItens(){
+  var out=[];
+  try{
+    var c=REDOMA_AB||{};
+    Object.keys(c).forEach(function(cat){
+      ((c[cat]||{}).itens||[]).forEach(function(it){ if(it&&Number(it.p)>0) out.push(Object.assign({},it,{_cat:cat})); });
+    });
+  }catch(e){}
+  out.sort(function(a,b){ return Number(a.p)-Number(b.p); });
+  return out;
+}
+function _abDisponivel(){ try{ return _abItens().length>0; }catch(e){ return false; } }
+function _abEscala(it){ var m=String((it&&it.n)||'').match(/1\s*:\s*\d+/); return m?m[0].replace(/\s+/g,''):String((it&&it.n)||''); }
+function _abEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function _abMedida(it){ var m=_redomaMedida(it); return m?m.replace(/ x /g,' \u00d7 '):''; }
+
+function _abCss(){
+  if(document.getElementById('abCss')) return;
+  var st=document.createElement('style'); st.id='abCss';
+  st.textContent=
+   '.ab-card{grid-column:1/-1;border:1px solid rgba(232,96,10,.55);border-radius:8px;padding:16px 14px;background:linear-gradient(120deg,rgba(232,96,10,.14),rgba(232,96,10,.02) 60%),var(--s2);cursor:pointer;display:flex;gap:12px;align-items:center;position:relative;transition:all .2s}'
+  +'.ab-card:hover{border-color:var(--orange)}'
+  +'.ab-card.sel{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange) inset}'
+  +'.ab-card .ic{font-size:26px;line-height:1;flex:none}'
+  +'.ab-card .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}'
+  +".ab-card .tt{font-family:'Barlow Condensed',sans-serif;font-size:16.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#fff;line-height:1.15}"
+  +'.ab-card.sel .tt{color:var(--orange)}'
+  +'.ab-card .sb{font-size:11.5px;color:var(--t2);line-height:1.4}'
+  +".ab-card .pr{flex:none;text-align:right;font-family:'Barlow Condensed',sans-serif;color:var(--t2);font-size:10.5px;letter-spacing:1px;text-transform:uppercase;line-height:1.2}"
+  +'.ab-card .pr b{display:block;color:#fff;font-size:19px;letter-spacing:.5px}'
+  +'.ab-card .ar{color:var(--orange);font-size:20px;flex:none}'
+  +'.ab-form{border:1px solid var(--border);border-radius:10px;background:var(--s1);padding:16px 14px;margin-top:4px}'
+  +".ab-form .h{font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--orange);font-weight:700;margin:22px 0 10px}"
+  +'.ab-form .h:first-child{margin-top:2px}'
+  +'.ab-form .h small{color:var(--t3);letter-spacing:1px;font-size:11px}'
+  +'.ab-sz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}'
+  +'.ab-sz .o{border:1px solid #333;border-radius:8px;background:#0d0d0d;padding:11px 12px;cursor:pointer;min-width:0}'
+  +'.ab-sz .o.sel{border-color:var(--orange);background:rgba(232,96,10,.07)}'
+  +".ab-sz .o .e{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;color:#fff;letter-spacing:.5px}"
+  +'.ab-sz .o.sel .e{color:var(--orange)}'
+  +'.ab-sz .o .m{font-size:11px;color:var(--t2);margin-top:2px}'
+  +".ab-sz .o .p{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#fff;margin-top:6px}"
+  +'.ab-fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}'
+  +'.ab-fl .full{grid-column:1/-1}'
+  +".ab-fl label{display:block;font-family:'Barlow Condensed',sans-serif;font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--t2);margin-bottom:4px}"
+  +'.ab-fl input{width:100%;box-sizing:border-box;border:1px solid #3a3a3a;border-radius:6px;background:#0d0d0d;color:#fff;font-size:16px;padding:10px 11px;font-family:inherit;outline:none}'
+  +'.ab-fl input:focus{border-color:var(--orange)}'
+  +'.ab-ph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}'
+  +".ab-ph .t{position:relative;aspect-ratio:1/1;border:1px dashed #4a4a4a;border-radius:8px;background:#0d0d0d center/cover no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--t2);font-family:'Barlow Condensed',sans-serif;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;text-align:center;overflow:hidden}"
+  +'.ab-ph .t svg{width:30px;height:auto;opacity:.85}'
+  +'.ab-ph .t.ok{border-style:solid;border-color:var(--orange);color:#fff;justify-content:flex-end;padding-bottom:6px;text-shadow:0 1px 3px #000}'
+  +'.ab-ph .t.sobe{border-style:solid;border-color:#666}'
+  +'.ab-ph .t.erro{border-color:#a5442a}'
+  +'.ab-ph .t .st{position:absolute;left:0;right:0;bottom:0;padding:4px 2px;background:rgba(0,0,0,.65);font-size:10.5px;letter-spacing:.5px}'
+  +'.ab-hint{font-size:11.5px;color:var(--t3);margin-top:8px;line-height:1.45}'
+  +'.ab-price{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;padding-top:12px;border-top:1px solid #242424}'
+  +".ab-price .l{font-family:'Barlow Condensed',sans-serif;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--t2)}"
+  +".ab-price .v{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:var(--orange)}"
+  +'.ab-specs{display:grid;gap:4px;font-size:12px;color:var(--t2);margin:10px 0 14px}'
+  +'.ab-specs div:before{content:"\\2713\\00a0\\00a0";color:var(--orange)}'
+  +'.ab-msg{font-size:12px;color:#e8c37a;margin:-4px 0 10px;line-height:1.45}'
+  +".ab-btn{width:100%;border:none;border-radius:8px;background:var(--orange);color:#fff;font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:2px;font-size:17px;text-transform:uppercase;padding:14px;cursor:pointer}"
+  +'.ab-btn[disabled]{opacity:.45;cursor:default}';
+  (document.head||document.documentElement).appendChild(st);
+}
+
+/* o cartao, dentro da grade dos outros dois */
+function _abCard(box){
+  var cards=box?box.querySelector('.sm-cards'):null; if(!cards) return;
+  var c=document.getElementById('smCardAb');
+  if(!_abDisponivel()){ if(c)c.style.display='none'; return; }
+  _abCss();
+  var its=_abItens(), min=its.length?Number(its[0].p):0;
+  var h='<div class="ic">\ud83c\udfce\ufe0f</div>'
+    +'<div class="tx"><div class="tt">'+_abEsc(_abT('tt'))+'</div><div class="sb">'+_abEsc(_abT('sb'))+'</div></div>'
+    +'<div class="pr">'+_abEsc(_abT('de'))+'<b>'+_abEsc(_brl(min).replace(/[,.]00$/,''))+'</b></div><div class="ar">\u203a</div>';
+  if(!c){
+    c=document.createElement('div'); c.id='smCardAb'; c.className='ab-card';
+    c.setAttribute('onclick',"_smModo('ab')");
+    cards.appendChild(c);
+  }
+  if(c.getAttribute('data-h')!==h){ c.innerHTML=h; c.setAttribute('data-h',h); }
+  c.style.display='';
+}
+
+/* ---- o formulario ---- */
+var _AB_CARRO='<svg viewBox="0 0 64 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 24h4m44 0h4M10 24c0-5 4-7 9-8l7-6c2-1 4-2 7-2h8c4 0 7 2 9 5l3 3c4 1 7 3 7 8M14 24a4 4 0 108 0 4 4 0 10-8 0M42 24a4 4 0 108 0 4 4 0 10-8 0M22 24h20"/></svg>';
+function _abMostra(on){
+  var f=document.getElementById('abForm');
+  if(!on){ if(f)f.style.display='none'; return; }
+  var sec=document.getElementById('miniInclusoAISection');
+  var grid=document.getElementById('inclusoBrands');
+  if(!f){
+    if(!sec||!grid) return;
+    _abCss();
+    f=document.createElement('div'); f.id='abForm'; f.className='ab-form';
+    sec.insertBefore(f,grid.nextSibling);
+  }
+  _abDesenha();
+  f.style.display='';
+}
+function _abDesenha(){
+  var f=document.getElementById('abForm'); if(!f) return;
+  var its=_abItens();
+  if(_AB.sel==null||!its.some(function(x){ return String(x.id)===String(_AB.sel); })) _AB.sel=its.length?its[0].id:null;
+  var sz=its.map(function(it){
+    var on=String(it.id)===String(_AB.sel), md=_abMedida(it);
+    return '<div class="o'+(on?' sel':'')+'" data-ab-sz="'+_abEsc(it.id)+'" onclick="_abTamanho(this.getAttribute(\'data-ab-sz\'))">'
+      +'<div class="e">'+_abEsc(_abT('esc'))+' '+_abEsc(_abEscala(it))+'</div>'
+      +(md?'<div class="m">'+_abEsc(_abT('red'))+' '+_abEsc(md)+'</div>':'')
+      +'<div class="p">'+_abEsc(_brl(it.p))+'</div></div>';
+  }).join('');
+  var ph=_AB_LADOS.map(function(l){
+    return '<div class="t" id="abF_'+l+'" onclick="_abFoto(\''+l+'\')">'+_AB_CARRO+'<span>'+_abEsc(_abT(l))+'</span></div>';
+  }).join('');
+  f.innerHTML=
+     '<div class="h">'+_abEsc(_abT('tam'))+'</div><div class="ab-sz">'+sz+'</div>'
+    +'<div class="h">'+_abEsc(_abT('vei'))+'</div>'
+    +'<div class="ab-fl">'
+      +'<div class="full"><label for="abNome">'+_abEsc(_abT('nome'))+'</label><input id="abNome" maxlength="80" autocomplete="off" placeholder="Porsche 911 GT3 RS"></div>'
+      +'<div><label for="abCor">'+_abEsc(_abT('cor'))+'</label><input id="abCor" maxlength="40" autocomplete="off"></div>'
+      +'<div><label for="abAno">'+_abEsc(_abT('ano'))+'</label><input id="abAno" maxlength="9" inputmode="numeric" autocomplete="off"></div>'
+    +'</div>'
+    +'<div class="h">'+_abEsc(_abT('fotos'))+' <small>'+_abEsc(_abT('opc'))+'</small></div>'
+    +'<div class="ab-ph">'+ph+'</div>'
+    +'<input type="file" id="abArq" accept="image/*" style="display:none" onchange="_abArquivo(this)">'
+    +'<div class="ab-hint">'+_abEsc(_abT('dica'))+'</div>'
+    +'<div class="ab-price"><div class="l">'+_abEsc(_abT('sua'))+'</div><div class="v" id="abPreco"></div></div>'
+    +'<div class="ab-specs"><div>'+_abEsc(_abT('s1'))+'</div><div>'+_abEsc(_abT('s2'))+'</div><div>'+_abEsc(_abT('s3'))+'</div><div>'+_abEsc(_abT('s4'))+'</div></div>'
+    +'<div class="ab-msg" id="abMsg" style="display:none"></div>'
+    +'<button type="button" class="ab-btn" id="abBtn" onclick="_abConfirma()">'+_abEsc(_abT('cont'))+'</button>';
+  [['abNome','nome'],['abCor','cor'],['abAno','ano']].forEach(function(p){
+    var el=document.getElementById(p[0]); if(!el) return;
+    el.value=_AB[p[1]]||'';
+    el.addEventListener('input',function(){ _AB[p[1]]=el.value; _abEstado(); });
+  });
+  _AB_LADOS.forEach(_abPintaFoto);
+  _abEstado();
+}
+function _abItemSel(){ var its=_abItens(); for(var i=0;i<its.length;i++){ if(String(its[i].id)===String(_AB.sel)) return its[i]; } return null; }
+function _abTamanho(id){
+  _AB.sel=id;
+  document.querySelectorAll('#abForm [data-ab-sz]').forEach(function(o){ o.classList.toggle('sel',String(o.getAttribute('data-ab-sz'))===String(id)); });
+  _abEstado();
+}
+function _abCompleto(){ return !!(String(_AB.nome||'').trim()&&String(_AB.cor||'').trim()&&String(_AB.ano||'').trim()&&_abItemSel()); }
+function _abEstado(){
+  var it=_abItemSel(), pv=document.getElementById('abPreco');
+  if(pv) pv.textContent=it?_brl(it.p):'';
+  var b=document.getElementById('abBtn'); if(b) b.disabled=!_abCompleto();
+  var m=document.getElementById('abMsg'); if(m&&_abCompleto()) m.style.display='none';
+}
+function _abConfirma(){
+  var it=_abItemSel();
+  if(!_abCompleto()){
+    var m=document.getElementById('abMsg'); if(m){ m.textContent=_abT('falta'); m.style.display=''; }
+    return;
+  }
+  if(!_AB.tok) _AB.tok='ab'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  var fotos={}, prevs=[];
+  _AB_LADOS.forEach(function(l){ var x=_AB.fotos[l]; if(x&&x.chave) fotos[l]=x.chave; if(x&&x.prev) prevs.push(x.prev); });
+  var prod=Object.assign({},it);
+  delete prod._cat;
+  prod.ab={nome:String(_AB.nome).trim().slice(0,80),cor:String(_AB.cor).trim().slice(0,40),ano:String(_AB.ano).trim().slice(0,9),
+           fotos:fotos,tok:_AB.tok,escala:_abEscala(it)};
+  /* a galeria da ficha: as fotos do produto (painel); sem nenhuma, as do cliente */
+  if(!(prod.fotos&&prod.fotos.length)&&prevs.length) prod.fotos=prevs;
+  S.incBrandSel=it._cat;
+  _abreProdutoIncluso(prod,it._cat,-1);
+}
+/* ---- as fotos: cada uma sobe assim que o cliente escolhe ---- */
+var _abLadoAtual=null;
+function _abFoto(l){ _abLadoAtual=l; var a=document.getElementById('abArq'); if(a){ a.value=''; a.click(); } }
+function _abPintaFoto(l){
+  var el=document.getElementById('abF_'+l); if(!el) return;
+  var x=_AB.fotos[l]||null;
+  el.classList.remove('ok','sobe','erro');
+  if(!x){ el.style.backgroundImage=''; el.innerHTML=_AB_CARRO+'<span>'+_abEsc(_abT(l))+'</span>'; return; }
+  el.style.backgroundImage='url("'+x.prev+'")';
+  if(x.erro){ el.classList.add('erro'); el.innerHTML='<span class="st">'+_abEsc(_abT('erro'))+'</span>'; return; }
+  if(!x.chave){ el.classList.add('sobe'); el.innerHTML='<span class="st">'+_abEsc(_abT('sobe'))+'</span>'; return; }
+  el.classList.add('ok'); el.innerHTML='<span>'+_abEsc(_abT(l))+' \u2713</span>';
+}
+function _abArquivo(inp){
+  var f=inp&&inp.files&&inp.files[0], l=_abLadoAtual; if(!f||!l) return;
+  if(String(f.type||'').indexOf('image/')!==0) return;
+  var rd=new FileReader();
+  rd.onload=function(ev){
+    var src=ev.target.result;
+    /* a foto do celular pode ter 10 MB: vai reduzida a 2000 px, que ainda
+       mostra todos os detalhes do carro para a modelagem */
+    _smImgReduz(src,2000,0.88,function(orig){
+      _smImgReduz(src,420,0.8,function(prev){
+        var x={prev:prev,chave:'',erro:false,n:(Date.now())};
+        _AB.fotos[l]=x; _abPintaFoto(l);
+        _subirImagemItem(orig,function(chave){
+          if(_AB.fotos[l]!==x) return;           /* o cliente ja trocou esta foto */
+          if(!chave){ x.erro=true; _abPintaFoto(l); return; }
+          x.chave=chave; _abPintaFoto(l);
+          _abChaveChegou(l,chave);
+        });
+      });
+    });
+  };
+  rd.readAsDataURL(f);
+}
+/* a foto terminou de subir depois que o cliente ja seguiu: a chave entra no
+   produto aberto e no item do carrinho (o mesmo pedido, pelo tok) */
+function _abChaveChegou(l,chave){
+  try{
+    var tok=_AB.tok;
+    if(!tok) return;
+    var p=S.incProduto;
+    if(p&&p.ab&&p.ab.tok===tok){ p.ab.fotos=p.ab.fotos||{}; p.ab.fotos[l]=chave; }
+    var mudou=false;
+    (window.CART||[]).forEach(function(i){
+      var a=i&&i.cfg&&i.cfg.redoma_ab;
+      if(a&&a.tok===tok){ a.fotos=a.fotos||{}; a.fotos[l]=chave; mudou=true; }
+    });
+    if(mudou&&typeof _cartSave==='function') _cartSave();
+  }catch(e){}
+}
+/* depois que um item entra no carrinho, o proximo comeca do zero (outro carro) */
+function _abNovo(){ _AB={sel:_AB.sel,nome:'',cor:'',ano:'',fotos:{},tok:''}; var f=document.getElementById('abForm'); if(f&&f.style.display!=='none') _abDesenha(); }
+
+/* ---- a ficha e o item do carrinho ---- */
+function _abFicha(it,b){
+  var a=it.ab||{}, n=0;
+  _AB_LADOS.forEach(function(l){ if(a.fotos&&a.fotos[l]) n++; });
+  var fts=(n===3)?('3 '+_abT('fEnv')):(n?(n+'/3 '+_abT('fEnv')+' \u00b7 '+_abT('fAenv')):_abT('fAenv'));
+  return '<div style="display:flex;flex-direction:column;gap:7px;">'
+    +_linProd(_abEsc(_abT('fCat')),_abEsc(b))
+    +_linProd(_abEsc(_abT('esc')),_abEsc(a.escala||_abEscala(it)))
+    +(_abMedida(it)?_linProd(_abEsc(_abT('fMed')),_abEsc(_abMedida(it))):'')
+    +_linProd(_abEsc(_abT('fVei')),'<span style="color:#fff;">'+_abEsc(a.nome)+'</span>')
+    +_linProd(_abEsc(_abT('fCor')),_abEsc(a.cor))
+    +_linProd(_abEsc(_abT('fAno')),_abEsc(a.ano))
+    +_linProd(_abEsc(_abT('fFotos')),'<span style="color:'+(n?'#7bd67b':'rgba(255,255,255,.6)')+';">'+_abEsc(fts)+'</span>')
+    +_linProd(_abEsc(_abT('fPrazo')),_abEsc(_abT('fDias')))
+    +'</div>'
+    +(it.desc?('<div style="margin-top:14px;color:rgba(255,255,255,.62);font-size:12.5px;line-height:1.75;white-space:pre-line;">'+_escTxt(it.desc)+'</div>'):'');
+}
+/* o pedido chega em portugues para a producao, como o resto */
+function _abLinhas(r){
+  var a=r.ab||{}, env=[], fal=[];
+  _AB_LADOS.forEach(function(l){ ((a.fotos&&a.fotos[l])?env:fal).push(l); });
+  return [
+    'Miniatura abstrata escala '+(a.escala||_abEscala(r))+(_abMedida(r)?(' \u00b7 redoma '+_abMedida(r)):''),
+    'Ve\u00edculo: '+a.nome+' \u00b7 Cor: '+a.cor+' \u00b7 Ano: '+a.ano,
+    env.length?('Fotos enviadas: '+env.join(', ')+(fal.length?(' \u00b7 a enviar: '+fal.join(', ')):'')):'Fotos do ve\u00edculo: a enviar pelo cliente (WhatsApp)',
+    'Produ\u00e7\u00e3o em '+_AB_PRAZO+' dias \u00fateis'
+  ];
+}
+
 /* =============== REDOMA SOB MEDIDA ===============
    O cliente escolhe "Personalize" na tela das redomas, digita largura x
    profundidade x altura (medida interna do vao, em cm), e o preco aparece na
@@ -6241,11 +6555,12 @@ function _smEscolha(grid){
   var sec=document.getElementById('miniInclusoAISection'); if(!sec||!grid) return;
   var box=document.getElementById('smEscolha');
   var ehR=false; try{ ehR=_ehRedoma(); }catch(e){}
-  if(!ehR||!_smDisponivel()){
+  if(!ehR||(!_smDisponivel()&&!_abDisponivel())){
     /* sem Personalize nesta regiao: a tela volta a ser exatamente a de hoje,
        inclusive se o cliente estava no formulario quando trocou de regiao */
     if(box)box.style.display='none';
     _smMostra(false);
+    try{ _abMostra(false); }catch(e){}
     if(S.incProduto&&S.incProduto.sm){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
     S.smModo='pronta';
     var rot0=sec.querySelector(':scope > .sec-sub'); if(rot0)rot0.style.display='';
@@ -6271,6 +6586,14 @@ function _smEscolha(grid){
     sec.insertBefore(box,grid);
   }
   box.style.display='';
+  /* miniatura abstrata (02/12/2026): o terceiro cartao, e o Personalize so
+     onde ele existe -- sem ele, a Redoma pronta ocupa a linha inteira */
+  var _smOk=_smDisponivel(), _cS=document.getElementById('smCardSm'), _cP=document.getElementById('smCardPronta');
+  if(_cS)_cS.style.display=_smOk?'':'none';
+  if(_cP)_cP.style.gridColumn=_smOk?'':'1/-1';
+  _abCard(box);
+  if(S.smModo==='sm'&&!_smOk) S.smModo='pronta';
+  if(S.smModo==='ab'&&!_abDisponivel()) S.smModo='pronta';
   if(!S.smModo) S.smModo='pronta';
   _smModo(S.smModo,true);
 }
@@ -6304,18 +6627,30 @@ function _smTxtImg(){
   return ({pt:'SUA IMAGEM',en:'YOUR IMAGE',es:'TU IMAGEN',fr:'VOTRE IMAGE'})[l]||'SUA IMAGEM';
 }
 function _smModo(m,silencioso){
-  S.smModo=(m==='sm')?'sm':'pronta';
+  S.smModo=(m==='sm'||m==='ab')?m:'pronta';
   var a=document.getElementById('smCardPronta'), b=document.getElementById('smCardSm');
   if(a)a.classList.toggle('sel',S.smModo==='pronta');
   if(b)b.classList.toggle('sel',S.smModo==='sm');
+  var _cA=document.getElementById('smCardAb'); if(_cA)_cA.classList.toggle('sel',S.smModo==='ab');
   var sec=document.getElementById('miniInclusoAISection');
   var rot=sec?sec.querySelector(':scope > .sec-sub'):null;   /* "Escolha a linha" */
   var grid=document.getElementById('inclusoBrands');
   var wrap=document.getElementById('inclusoModelsWrap');
+  if(S.smModo==='ab'){
+    if(rot)rot.style.display='none';
+    if(grid)grid.style.display='none';
+    if(wrap)wrap.style.display='none';
+    _smMostra(false);
+    _abMostra(true);
+    if(S.incProduto&&S.incProduto.sm){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
+    return;
+  }
   if(S.smModo==='sm'){
     if(rot)rot.style.display='none';
     if(grid)grid.style.display='none';
     if(wrap)wrap.style.display='none';
+    _abMostra(false);
+    if(S.incProduto&&S.incProduto.ab){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
     _smMostra(true);
     if(!silencioso){
       var l=document.getElementById('smL');
@@ -6329,8 +6664,9 @@ function _smModo(m,silencioso){
        sozinha e os produtos aparecem logo abaixo dos cartoes. Com duas ou
        mais linhas a grade volta, porque ai a escolha existe. */
     _smLinhaUnica();
+    _abMostra(false);
     /* saiu do sob medida com uma redoma sob medida escolhida: solta */
-    if(S.incProduto&&S.incProduto.sm){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
+    if(S.incProduto&&(S.incProduto.sm||S.incProduto.ab)){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
   }
 }
 
@@ -6488,6 +6824,10 @@ function _smRegiaoMudou(){
     var box=document.getElementById('smEscolha');
     if(box){ var grid=document.getElementById('inclusoBrands'); if(grid)_smEscolha(grid); }
     var it=S.incProduto;
+    /* miniatura abstrata: o formulario e o preco na moeda nova */
+    var _af=document.getElementById('abForm'); if(_af&&_af.style.display!=='none') _abDesenha();
+    if(it&&it.ab){ var _n=null; _abItens().forEach(function(x){ if(String(x.id)===String(it.id)) _n=x; });
+      if(_n){ it.p=_n.p; it.p_eur=_n.p_eur; } else { S.incProduto=null; S.smModo='ab'; } try{ calcPrice(); }catch(e){} }
     if(it&&it.sm){
       var moeda=_smMoeda();
       fetch(API_FUNPARTS+'/redoma-preco?l='+it.sm.l+'&p='+it.sm.p+'&a='+it.sm.a+'&moeda='+moeda,{cache:'no-store'})

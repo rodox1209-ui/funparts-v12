@@ -3764,7 +3764,7 @@ function _startOb14(){
        o preco em REAL e o simbolo do euro (\u20ac 219 no lugar de \u20ac 29).
        Por isso agora e' UM laco percorrendo as familias, e nao duas copias do
        mesmo codigo -- a proxima familia entra acrescentando uma palavra. */
-    ['mini','redoma','pronto'].forEach(function(fam){
+    ['mini','redoma','pronto','redoma_ab'].forEach(function(fam){
       var grupo=out[fam];
       if(!grupo)return;
       Object.keys(grupo).forEach(function(m){
