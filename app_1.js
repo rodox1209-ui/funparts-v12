@@ -3439,6 +3439,8 @@ function _galMiniAplica(){
     var fotos=_galMiniFotos();
     /* nenhuma foto no painel: nao encosto na caixa, ela fica como esta hoje */
     if(!fotos.length){ _galMiniPara(); return; }
+    /* miniatura abstrata: foto grande + miniaturas clicaveis, igual a ficha */
+    if(fotos[0]&&fotos[0].ab&&typeof _abGaleria==='function'){ _galMiniPara(); _abGaleria(caixa,fotos); return; }
     var assin=fotos.map(function(f){ return f.url+'|'+f.legenda; }).join('~~');
     /* ja esta montada e igual: nao refaco (a etapa "somente quadro" troca o
        conteudo dessa caixa pela imagem da IA -- se isso acontecer, o track
@@ -6402,7 +6404,35 @@ function _abDesenha(){
 function _abFotosPalco(){
   var it=_abItemSel()||_abItens()[0];
   if(!it||!it.fotos||!it.fotos.length) return [];
-  return it.fotos.map(function(f){ return {url:_fotoUrl(f), legenda:String(it.n||'')}; });
+  return it.fotos.map(function(f){ return {url:_fotoUrl(f), legenda:String(it.n||''), ab:true}; });
+}
+/* a mesma galeria da ficha do produto (foto grande + miniaturas clicaveis),
+   montada na caixa da esquerda enquanto o cliente preenche o formulario */
+var _AB_GI=0;
+function _abGaleria(caixa,fotos){
+  var urls=fotos.map(function(f){ return f.url; }), assin='ab~'+urls.join('~');
+  if(caixa.getAttribute('data-gal')===assin && document.getElementById('abMainPhoto')) return;
+  if(caixa.getAttribute('data-gal')!==assin) _AB_GI=0;
+  if(_AB_GI>=urls.length) _AB_GI=0;
+  caixa.setAttribute('data-gal',assin);
+  var mob=window.innerWidth<=720;
+  caixa.style.padding=mob?'10px 16px':'10px 40px'; caixa.style.boxSizing='border-box'; caixa.style.background='transparent';
+  var wrap=mob?'width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;'
+              :'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;';
+  var box=mob?'width:100%;display:flex;align-items:flex-start;justify-content:center;'
+             :'flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;';
+  var img=mob?'width:100%;max-height:46vh;object-fit:contain;border-radius:10px;display:block;'
+             :'max-width:100%;max-height:682px;object-fit:contain;border-radius:10px;display:block;';
+  var th=urls.length<2?'':urls.map(function(u,k){
+    return '<img src="'+_abEsc(u)+'" data-th="'+k+'" alt="" onclick="_abGaleriaIr('+k+')" style="width:74px;height:58px;object-fit:cover;border-radius:6px;cursor:pointer;flex-shrink:0;border:2px solid '+(k===_AB_GI?'#e07b00':'transparent')+';">';
+  }).join('');
+  caixa.innerHTML='<div style="'+wrap+'"><div style="'+box+'"><img id="abMainPhoto" src="'+_abEsc(urls[_AB_GI])+'" alt="'+_abEsc(fotos[0].legenda)+'" style="'+img+'"></div>'
+    +'<div id="abThumbs" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px;flex-shrink:0;width:100%;">'+th+'</div></div>';
+}
+function _abGaleriaIr(k){
+  k=parseInt(k,10)||0; var ts=document.querySelectorAll('#abThumbs img'); if(!ts[k]) return;
+  _AB_GI=k; var m=document.getElementById('abMainPhoto'); if(m) m.src=ts[k].getAttribute('src');
+  for(var i=0;i<ts.length;i++) ts[i].style.borderColor=(i===k)?'#e07b00':'transparent';
 }
 function _abPalco(){ try{ if(typeof _galMiniAplica==='function') _galMiniAplica(); }catch(e){} }
 function _abItemSel(){ var its=_abItens(); for(var i=0;i<its.length;i++){ if(String(its[i].id)===String(_AB.sel)) return its[i]; } return null; }
