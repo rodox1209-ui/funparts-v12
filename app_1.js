@@ -6301,6 +6301,10 @@ function _abCss(){
   +'.ab-card:hover{border-color:var(--orange)}'
   +'.ab-card.sel{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange) inset}'
   +'.ab-card .ic{font-size:26px;line-height:1;flex:none}'
+  +'.ab-card:has(.ph){padding-left:0;overflow:hidden}'
+  +'.ab-card .ph{flex:none;align-self:stretch;width:96px;margin:-16px 0;position:relative;background:#0b0b0b}'
+  +'.ab-card .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}'
+  +'.ab-card .ph:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,0) 55%,rgba(30,18,10,.85))}'
   +'.ab-card .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}'
   +".ab-card .tt{font-family:'Barlow Condensed',sans-serif;font-size:16.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#fff;line-height:1.15}"
   +'.ab-card.sel .tt{color:var(--orange)}'
@@ -6350,7 +6354,10 @@ function _abCard(box){
   if(!_abDisponivel()){ if(c)c.style.display='none'; return; }
   _abCss();
   var its=_abItens(), min=its.length?Number(its[0].p):0;
-  var h='<div class="ic">\ud83c\udfce\ufe0f</div>'
+  /* foto da propria redoma no lugar do icone (03/12/2026): a 1a foto do tamanho
+     mais barato, a mesma que abre a galeria; sem foto, fica o icone */
+  var _fi=null; for(var _q=0;_q<its.length&&!_fi;_q++){ if(its[_q].fotos&&its[_q].fotos.length) _fi=its[_q].fotos[0]; }
+  var h=(_fi?'<div class="ph"><img src="'+_abEsc(_fotoUrl(_fi))+'" alt="" loading="lazy" decoding="async"></div>':'<div class="ic">\ud83c\udfce\ufe0f</div>')
     +'<div class="tx"><div class="tt">'+_abEsc(_abT('tt'))+'</div><div class="sb">'+_abEsc(_abT('sb'))+'</div></div>'
     +'<div class="pr">'+_abEsc(_abT('de'))+'<b>'+_abEsc(_brl(min).replace(/[,.]00$/,''))+'</b></div><div class="ar">\u203a</div>';
   if(!c){
