@@ -7502,6 +7502,7 @@ function _fzCss(){
 }
 /* fotos e posicao da galeria de onde o clique veio */
 function _fzLista(img){
+  if(img&&img.__fr) return {u:img.__fr.slice(),i:0};   /* fotos reais do quadro LEGO */
   var u=[], i=0;
   try{
     if(img.id==='catMainPhoto'){ u=_catFotos().slice(); i=S.incFotoIdx||0; }
@@ -7726,3 +7727,75 @@ document.addEventListener('load',function(e){
   var t=e.target; if(t&&_FZ_IDS[t.id]&&t.tagName==='IMG') _fzSelo(t);
 },true);
 window.addEventListener('resize',function(){ for(var k in _FZ_IDS){ var im=document.getElementById(k); if(im&&im.complete) _fzSelo(im); } });
+
+/* === FOTOS REAIS DO PRODUTO -- quadros para LEGO (03/12/2026) ===
+   O preview e' uma amostra de layout. Este botao mostra as fotos de verdade do
+   quadro pronto, que o Rodolfo sobe no /painel (aba LEGO > Fundos do modelo >
+   "Fotos reais do produto"). Elas chegam no /catalogo em fundos[modelo].real.
+   O botao fica na coluna ao lado do preview, embaixo do exemplo de proporcao,
+   e so aparece quando o modelo tem pelo menos uma foto. Abre a mesma tela cheia
+   do zoom (pinca, toque duplo, deslizar). */
+var _FR_ESTILO='B';
+var _FR_T={
+  pt:{b:'FOTOS REAIS DO PRODUTO',s:'{n} fotos do quadro pronto'},
+  en:{b:'REAL PRODUCT PHOTOS',s:'{n} photos of the finished frame'},
+  es:{b:'FOTOS REALES DEL PRODUCTO',s:'{n} fotos del cuadro terminado'},
+  fr:{b:'PHOTOS R\u00c9ELLES DU PRODUIT',s:'{n} photos du cadre fini'}
+};
+function _frLang(){ var l='pt'; try{ l=(window.FP&&FP.lang)||'pt'; }catch(e){} return _FR_T[l]?l:'pt'; }
+function _frFotos(){
+  try{
+    var m=(typeof S!=='undefined'&&S)?S.legoModel:null;
+    var f=(m&&typeof LEGO_FUNDOS_DB!=='undefined'&&LEGO_FUNDOS_DB)?LEGO_FUNDOS_DB[m]:null;
+    var a=(f&&Array.isArray(f.real))?f.real:[];
+    return a.filter(function(x){ return x&&x.img; }).map(function(x){ return _fotoUrl(x.img); });
+  }catch(e){ return []; }
+}
+function _frCss(){
+  if(document.getElementById('frCss')) return;
+  var st=document.createElement('style'); st.id='frCss';
+  st.textContent=
+   '.fr-a{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:12px 0 0;padding:9px 6px;background:rgba(232,96,10,.08);border:1.5px solid rgba(232,96,10,.75);border-radius:8px;color:#f0873a;font-size:9px;letter-spacing:.8px;font-weight:700;text-transform:uppercase;cursor:pointer;font-family:inherit;line-height:1.3}'
+  +'.fr-a:hover{background:rgba(232,96,10,.16)}.fr-a svg{width:15px;height:15px;flex:none}.fr-a i{font-style:normal;opacity:.7;font-weight:600}'
+  +'.fr-b{display:block;width:100%;margin:12px 0 0;padding:9px;text-align:left;background:linear-gradient(125deg,rgba(232,96,10,.16),rgba(232,96,10,.03) 70%),#151515;border:1px solid rgba(232,96,10,.65);border-radius:10px;cursor:pointer;font-family:inherit;color:#fff;transition:border-color .2s}'
+  +'.fr-b:hover{border-color:#e8600a}'
+  +'.fr-b .fr-th{display:flex;gap:5px;margin-bottom:8px}.fr-b .fr-th span{flex:1;min-width:0;aspect-ratio:1;border-radius:6px;background:#0b0b0b center/cover no-repeat;position:relative}'
+  +'.fr-b .fr-th span.mais::after{content:attr(data-mais);position:absolute;inset:0;border-radius:6px;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff}'
+  +".fr-b .fr-t{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:9.5px;letter-spacing:1px;font-weight:700;color:#f0873a;text-transform:uppercase;line-height:1.3}"
+  +'.fr-b .fr-t b{font-size:15px;line-height:1;color:#e8600a}.fr-b .fr-s{font-size:10px;color:rgba(255,255,255,.55);margin-top:3px}';
+  document.head.appendChild(st);
+}
+var _FR_CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function _frPinta(){
+  try{
+    var img=document.getElementById('legoScaleImg'); if(!img||!img.parentNode) return;
+    var col=img.parentNode, b=document.getElementById('frBtn');
+    var wrap=document.getElementById('legoPreviewWrap');
+    if(wrap&&wrap.style.display==='none'&&!b) return;
+    var u=_frFotos(), lg=_frLang();
+    if(!u.length){ if(b) b.parentNode.removeChild(b); return; }
+    var assin=_FR_ESTILO+'|'+lg+'|'+u.join('|');
+    if(b&&b.getAttribute('data-fr')===assin&&b.parentNode===col) return;
+    _frCss();
+    var T=_FR_T[lg], h;
+    if(_FR_ESTILO==='A'){
+      h=_FR_CAM+'<span>'+T.b+' <i>('+u.length+')</i></span>';
+    } else {
+      var th=u.slice(0,3).map(function(x,k){
+        var mais=(k===2&&u.length>3)?(' class="mais" data-mais="+'+(u.length-3)+'"'):'';
+        return '<span'+mais+' style="background-image:url(\''+String(x).replace(/'/g,'%27')+'\')"></span>';
+      }).join('');
+      h='<div class="fr-th">'+th+'</div><div class="fr-t"><span>'+T.b+'</span><b>\u203a</b></div><div class="fr-s">'+T.s.replace('{n}',u.length)+'</div>';
+    }
+    if(!b){ b=document.createElement('button'); b.type='button'; b.id='frBtn'; b.onclick=function(){ _frAbre(); }; }
+    b.className=(_FR_ESTILO==='A')?'fr-a':'fr-b';
+    b.innerHTML=h; b.setAttribute('data-fr',assin); b.setAttribute('aria-label',T.b);
+    if(b.parentNode!==col) col.appendChild(b);
+  }catch(e){}
+}
+function _frAbre(){
+  var u=_frFotos(); if(!u.length) return;
+  try{ if(typeof _fzAbre==='function'){ _fzAbre({id:'frReal',__fr:u,getAttribute:function(){ return u[0]; }}); return; } }catch(e){}
+  try{ window.open(u[0],'_blank'); }catch(e){}
+}
+setInterval(_frPinta,700);
