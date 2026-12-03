@@ -3549,7 +3549,10 @@ var _FP_ATALHOS={
   /* REDOMAS -- varias escritas para a mesma tela, porque quem monta o anuncio
      nem sempre lembra qual foi a combinada */
   redoma:['redoma',null], redomas:['redoma',null],
-  display:['redoma',null], displays:['redoma',null], acrilico:['redoma',null]
+  display:['redoma',null], displays:['redoma',null], acrilico:['redoma',null],
+  /* link proprio da Redoma com miniatura abstrata (02/12/2026):
+     funparts.com.br/redoma-com-miniatura-abstrata (ou ?p=abstrata) */
+  'redoma-com-miniatura-abstrata':['redoma',null,'ab'], abstrata:['redoma',null,'ab'], 'miniatura-abstrata':['redoma',null,'ab']
 };
 /* o atalho de redoma depende do catalogo do banco, que chega DEPOIS da pagina.
    Quem vem de anuncio e' visitante novo: nao tem copia guardada no navegador,
@@ -3662,7 +3665,15 @@ function _fpUrlSync(){
       var at=document.querySelector('.stab.active'); var st=at?parseInt(at.getAttribute('data-step'),10):2;
       if(!isNaN(st) && st!==2) naFicha=false;
     }
-    if(!naFicha){ _fpUrlVolta(); return; }
+    if(!naFicha){
+      /* formulario da miniatura abstrata aberto: a barra mostra o link dele */
+      if(typeof _abNaTela==='function' && _abNaTela()){
+        if(!_FP_TITULO0) _FP_TITULO0=document.title;
+        _fpUrlPoe('/'+_AB_SLUG); _AB_URL_POS=true; document.title=_abT('tt')+' \u00b7 Funparts'; return;
+      }
+      _AB_URL_POS=false; _fpUrlVolta(); return;
+    }
+    if(it.ab){ _fpUrlPoe('/'+_AB_SLUG); _AB_URL_POS=true; document.title=String(it.n||'').replace(/\s+/g,' ').trim()+' \u00b7 Funparts'; return; }
     var k=(_ehRedoma()?'r':'p')+Number(it.id);
     var s=_fpSlugMapa().porK[k]; if(!s){ _fpUrlVolta(); return; }
     if(!_FP_TITULO0) _FP_TITULO0=document.title;
@@ -3693,7 +3704,8 @@ function _fpAtalhoAnuncio(){
     var _sl=_fpSlugDoCaminho();
     if(_sl){
       var _sa=_fpSlugMapa().porSlug[_sl];
-      if(_sa) p=_sa;
+      if(_FP_ATALHOS[_sl]) p=_sl;
+      else if(_sa) p=_sa;
       else if(!_FP_CAT_RESPONDEU){ _FP_ATALHO_ESPERA=true; return; }
       else { _fpUrlVolta(); p=(_sl.indexOf('redoma-')===0)?'redoma':''; }
     }
@@ -3707,6 +3719,11 @@ function _fpAtalhoAnuncio(){
   }
   if(!r) return;
   /* catalogo ainda nao chegou: em vez de abrir a categoria vazia, eu espero */
+  /* miniatura abstrata: espera o banco dizer se ela existe; sem ela, abre as redomas */
+  if(r[2]==='ab' && !(typeof _abDisponivel==='function' && _abDisponivel())){
+    if(!_FP_CAT_RESPONDEU){ _FP_ATALHO_ESPERA=true; return; }
+    _fpUrlVolta(); r=_FP_ATALHOS.redoma;
+  }
   if(r[0]==='redoma' && typeof _temRedoma==='function' && !_temRedoma()){
     _FP_ATALHO_ESPERA=true;
     return;
@@ -3740,6 +3757,7 @@ function _fpAtalhoAnuncio(){
     }
     /* link de produto: abre a linha dele e a ficha, como se o cliente tivesse
        clicado na lista (o VOLTAR da ficha leva para essa lista) */
+    if(r[2]==='ab' && typeof _smModo==='function'){ _smModo('ab'); setTimeout(_fpUrlSync,0); }
     if(_alvo && typeof selInclusoProduto==='function'){
       if(S.incBrandSel!==_alvo.b) selInclusoBrand(_alvo.b);
       selInclusoProduto(_alvo.i);
@@ -6434,7 +6452,14 @@ function _abGaleriaIr(k){
   _AB_GI=k; var m=document.getElementById('abMainPhoto'); if(m) m.src=ts[k].getAttribute('src');
   for(var i=0;i<ts.length;i++) ts[i].style.borderColor=(i===k)?'#e07b00':'transparent';
 }
-function _abPalco(){ try{ if(typeof _galMiniAplica==='function') _galMiniAplica(); }catch(e){} }
+function _abPalco(){ try{ if(typeof _galMiniAplica==='function') _galMiniAplica(); }catch(e){}
+  /* a barra so muda quando o formulario abre, ou quando fecha depois de eu ter posto o link nela */
+  try{ if(typeof _fpUrlSync==='function' && (_abNaTela()||_AB_URL_POS)) _fpUrlSync(); }catch(e){} }
+var _AB_URL_POS=false;
+var _AB_SLUG='redoma-com-miniatura-abstrata';
+function _abNaTela(){
+  try{ var f=document.getElementById('abForm'); return !!(S&&S.smModo==='ab'&&_ehRedoma()&&f&&f.style.display!=='none'&&f.getClientRects().length); }catch(e){ return false; }
+}
 function _abItemSel(){ var its=_abItens(); for(var i=0;i<its.length;i++){ if(String(its[i].id)===String(_AB.sel)) return its[i]; } return null; }
 function _abTamanho(id){
   _AB.sel=id;
