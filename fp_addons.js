@@ -4994,32 +4994,54 @@ function _startOb14(){
    De quebra, uma escolha so de entrega para as duas listas de frete (a da tela "Escolha
    o frete" e a da tela "Seus dados"): o que esta marcado e' o que vai no pedido, e o
    frete e' sempre o do CEP do endereco.
-   Fonte so em ASCII (\u) de proposito. */
+   Fonte so em ASCII (\u) de proposito.
+   03/12/2026: vale tambem para a Europa (regra por PAIS no servidor: Belgica sempre,
+   FR/NL/LU/DE a partir de 99, resto da UE a partir de 149 com teto de 15). Na Europa a
+   chave da cotacao e' "PAIS|CODIGOPOSTAL" em vez do CEP, e o dinheiro sai em euro. */
 (function(){
   var API=(typeof API_FUNPARTS!=='undefined')?API_FUNPARTS:'https://funparts-ai-proxy.rodox1209.workers.dev';
   var RET='RETIRAR NA F\u00c1BRICA';
-  var st={cfg:null, regras:{}, Q:{}, cache:{}, cep:'', sel:null, pedindo:{}};
+  var st={cfg:null, cfgEU:null, regras:{}, Q:{}, cache:{}, cep:'', sel:null, pedindo:{}};
   var T={
-    pt:{apartir:'<b>Frete gr\u00e1tis</b> a partir de {g} <span class="fg-sp">(SP: {s})</span>', falta:'Faltam <b>{v}</b> para <b>frete gr\u00e1tis</b>',
+    pt:{apartirEU:'<b>Frete gr\u00e1tis</b> a partir de {g}', apartir:'<b>Frete gr\u00e1tis</b> a partir de {g} <span class="fg-sp">(SP: {s})</span>', falta:'Faltam <b>{v}</b> para <b>frete gr\u00e1tis</b>',
         ganhou:'<b>Voc\u00ea ganhou frete gr\u00e1tis</b>', paga:'A Funparts paga <b>{v}</b> do seu frete', pagaAte:'A Funparts paga at\u00e9 <b>{v}</b> do seu frete',
         gratis:'Frete gr\u00e1tis', cupom:'Cupom e frete gr\u00e1tis n\u00e3o somam. Com o cupom aplicado, o frete volta ao valor normal. Para ter frete gr\u00e1tis, remova o cupom.', tot:'Total com frete'},
-    en:{apartir:'<b>Free shipping</b> from {g} <span class="fg-sp">(SP: {s})</span>', falta:'Add <b>{v}</b> more for <b>free shipping</b>',
+    en:{apartirEU:'<b>Free shipping</b> from {g}', apartir:'<b>Free shipping</b> from {g} <span class="fg-sp">(SP: {s})</span>', falta:'Add <b>{v}</b> more for <b>free shipping</b>',
         ganhou:'<b>You got free shipping</b>', paga:'Funparts pays <b>{v}</b> of your shipping', pagaAte:'Funparts pays up to <b>{v}</b> of your shipping',
         gratis:'Free shipping', cupom:'Coupons and free shipping cannot be combined. With the coupon applied, shipping goes back to the regular price. To get free shipping, remove the coupon.', tot:'Total with shipping'},
-    es:{apartir:'<b>Env\u00edo gratis</b> a partir de {g} <span class="fg-sp">(SP: {s})</span>', falta:'Faltan <b>{v}</b> para <b>env\u00edo gratis</b>',
+    es:{apartirEU:'<b>Env\u00edo gratis</b> a partir de {g}', apartir:'<b>Env\u00edo gratis</b> a partir de {g} <span class="fg-sp">(SP: {s})</span>', falta:'Faltan <b>{v}</b> para <b>env\u00edo gratis</b>',
         ganhou:'<b>Ganaste env\u00edo gratis</b>', paga:'Funparts paga <b>{v}</b> de tu env\u00edo', pagaAte:'Funparts paga hasta <b>{v}</b> de tu env\u00edo',
         gratis:'Env\u00edo gratis', cupom:'El cup\u00f3n y el env\u00edo gratis no se suman. Con el cup\u00f3n aplicado, el env\u00edo vuelve al valor normal. Para tener env\u00edo gratis, quita el cup\u00f3n.', tot:'Total con env\u00edo'},
-    fr:{apartir:'<b>Livraison offerte</b> \u00e0 partir de {g} <span class="fg-sp">(SP : {s})</span>', falta:'Plus que <b>{v}</b> pour la <b>livraison offerte</b>',
+    fr:{apartirEU:'<b>Livraison offerte</b> \u00e0 partir de {g}', apartir:'<b>Livraison offerte</b> \u00e0 partir de {g} <span class="fg-sp">(SP : {s})</span>', falta:'Plus que <b>{v}</b> pour la <b>livraison offerte</b>',
         ganhou:'<b>Livraison offerte</b>', paga:'Funparts paie <b>{v}</b> de votre livraison', pagaAte:'Funparts paie jusqu\u2019\u00e0 <b>{v}</b> de votre livraison',
         gratis:'Livraison offerte', cupom:'Le coupon et la livraison offerte ne se cumulent pas. Avec le coupon, la livraison revient au tarif normal. Pour la livraison offerte, retirez le coupon.', tot:'Total avec livraison'}
   };
   function lang(){ try{ return (window.FP&&FP.lang)||'pt'; }catch(e){ return 'pt'; } }
   function t(k){ return (T[lang()]||T.pt)[k]||T.pt[k]; }
   function BR(){ try{ return ((window.FP&&FP.region)||'BR')==='BR'; }catch(e){ return true; } }
-  function ativo(){ return !!(st.cfg&&st.cfg.ativo)&&BR(); }
+  function EU(){ try{ return ((window.FP&&FP.region)||'BR')==='EU'; }catch(e){ return false; } }
+  function aqui(){ return BR()||EU(); }
+  function cfgAqui(){ return BR()?st.cfg:(EU()?st.cfgEU:null); }
+  function ativo(){ var f=cfgAqui(); return !!(f&&f.ativo); }
   function c(v){ return Math.round((Number(v)||0)*100); }
-  function brl(cents){ return 'R$ '+(cents/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-  function brl0(cents){ return (cents%100===0)?('R$ '+(cents/100).toLocaleString('pt-BR')):brl(cents); }
+  /* dinheiro como o resto do site escreve: "R$ 1.234,56" no Brasil, "\u20ac 12,50" (no formato do idioma) na Europa */
+  function brl(cents){
+    if(EU()){ var loc={pt:'pt-BR',en:'en-US',es:'es-ES',fr:'fr-FR'}[lang()]||'fr-FR';
+      return '\u20ac '+(cents/100).toLocaleString(loc,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+    return 'R$ '+(cents/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+  function brl0(cents){ if(cents%100!==0) return brl(cents); return EU()?('\u20ac '+(cents/100)):('R$ '+(cents/100).toLocaleString('pt-BR')); }
+  /* Europa: o pais e o codigo postal da tela que esta aberta */
+  function pc(s){ return String(s==null?'':s).toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,12); }
+  function paisAtual(){
+    var f=(el('fPais')||{}).value, p=(el('fpFretePaisSel')||{}).value;
+    if(f&&visivel(el('cartFoot2'))) return String(f).toUpperCase();
+    if(p) return String(p).toUpperCase();
+    if(f) return String(f).toUpperCase();
+    try{ if(FP.geoCountry) return String(FP.geoCountry).toUpperCase(); }catch(e){}
+    return 'BE';
+  }
+  function chaveEU(pais,postal){ return String(pais||'').toUpperCase()+'|'+pc(postal); }
   function dig(s){ return String(s==null?'':s).replace(/\D/g,''); }
   function sub(){ try{ return c(window._cartTotal()); }catch(e){ return 0; } }
   function cupom(){ try{ return !!window._cupom; }catch(e){ return false; } }
@@ -5040,17 +5062,26 @@ function _startOb14(){
   }
 
   /* ---------- a regra ---------- */
+  function regraDe(k){ if(!k) return null; if(EU()) return st.regras['EU:'+String(k).split('|')[0]]||null; return st.regras[k]||null; }
   function conta(cep,realC,menorC){
-    var r=st.regras[cep]||null, o={cob:realC,abs:0,ok:false,falta:0};
+    var r=regraDe(cep), o={cob:realC,abs:0,ok:false,falta:0};
     if(!ativo()||!r||r.min==null||cupom()) return o;
     var S=sub(), M=c(r.min);
     if(S<M){ o.falta=M-S; return o; }
-    if(!(menorC>0)||menorC>realC) menorC=realC;
+    /* Europa: a base e' a entrega em casa mais barata, que pode custar MAIS que uma retirada
+       em ponto -- ai a retirada sai de graca (nunca negativa). No Brasil, como sempre foi. */
+    if(!(menorC>0)) menorC=realC;
+    if(!EU()&&menorC>realC) menorC=realC;
     var s=(r.teto==null)?menorC:Math.min(menorC,c(r.teto));
     o.ok=true; o.cob=Math.max(0,realC-s); o.abs=realC-o.cob; return o;
   }
   function guardaRegra(cep,g){
     if(!g) return;
+    if(g.regiao==='EU'){
+      st.cfgEU={ativo:!!g.ativo, z1:g.z1, z2:g.z2};
+      if(g.pais) st.regras['EU:'+g.pais]={uf:g.pais, grupo:g.grupo, min:g.min, teto:g.teto};
+      return;
+    }
     st.cfg={ativo:!!g.ativo, sp:g.sp, geral:g.geral};
     if(cep&&cep.length===8) st.regras[cep]={uf:g.uf, grupo:g.grupo, min:g.min, teto:g.teto};
   }
@@ -5064,8 +5095,24 @@ function _startOb14(){
       }).catch(function(){ st.pedindo[k]=0; });
     }catch(e){ st.pedindo[k]=0; }
   }
+  function pedeEU(pais){
+    pais=String(pais||'').toUpperCase(); if(!/^[A-Z]{2}$/.test(pais)) return;
+    var k='EU:'+pais;
+    if(st.regras[k]||st.pedindo[k]) return; st.pedindo[k]=1;
+    try{
+      _of.call(window,API+'/fg?pais='+pais,{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
+        st.pedindo[k]=0;
+        if(d&&d.ok){ guardaRegra('',d); pinta(); }
+      }).catch(function(){ st.pedindo[k]=0; });
+    }catch(e){ st.pedindo[k]=0; }
+  }
   /* o CEP que vale agora: o do endereco quando o formulario esta na tela; senao o da tela de frete */
   function cepAtual(){
+    if(EU()){
+      var pa=paisAtual(), fv=pc((el('fCep')||{}).value), pv=pc((el('fpCep')||{}).value);
+      var po=(fv&&visivel(el('cartFoot2')))?fv:(pv||fv);
+      return po?chaveEU(pa,po):'';
+    }
     var f=dig((el('fCep')||{}).value), p=dig((el('fpCep')||{}).value);
     if(f.length===8&&visivel(el('cartFoot2'))) return f;
     if(p.length===8) return p;
@@ -5096,20 +5143,24 @@ function _startOb14(){
   function linhas(){ return document.querySelectorAll('#fpFreteOpts .fp-frete-opt'); }
   function temLinha(label){ var ls=linhas(); for(var k=0;k<ls.length;k++) if(!ehRet(ls[k])&&nomeDe(ls[k])===label) return true; return false; }
   function sincroniza(){
-    if(!BR()) return;
+    if(!aqui()) return;
     var q=st.Q[st.cep];
     try{
       if(q&&st.sel&&st.sel.ret){
-        if(window.FP) FP.frete=null;
-        window._freteEscolhido={label:RET,price:0,carrier:null,currency:'BRL'};
+        /* Europa: a retirada em Braine-l'Alleud e' do fp_addons, que ja preenche o FP.frete */
+        if(BR()){
+          if(window.FP) FP.frete=null;
+          window._freteEscolhido={label:RET,price:0,carrier:null,currency:'BRL'};
+        }
       } else if(q&&st.sel&&st.sel.label){
         var o=acha(q,st.sel.label);
         var ha=false, ls0=linhas(); for(var z=0;z<ls0.length;z++) if(!ehRet(ls0[z])){ ha=true; break; }
         if(!ha){ /* lista sendo redesenhada: espera a proxima passada */ }
         else if(o&&temLinha(o.label)){
           var v=conta(st.cep,o.real,q.menor).cob/100;
-          if(window.FP) FP.frete={price:v,label:o.label,carrier:q.carrier||'',currency:'R$',region:'BR'};
-          window._freteEscolhido={label:o.label,price:v,carrier:q.carrier||'',currency:'R$'};
+          var mo=EU()?'\u20ac':'R$';
+          if(window.FP) FP.frete={price:v,label:o.label,carrier:q.carrier||'',currency:mo,region:EU()?'EU':'BR'};
+          if(BR()||window._freteEscolhido) window._freteEscolhido={label:o.label,price:v,carrier:q.carrier||'',currency:mo};
         } else {
           /* a opcao escolhida nao existe mais (CEP novo, lista limpa): o cliente escolhe de novo */
           var era=st.sel.label; st.sel=null;
@@ -5124,7 +5175,7 @@ function _startOb14(){
   /* ---------- desenho ---------- */
   function poe(e,h){ if(e&&e.getAttribute('data-fg')!==h){ e.innerHTML=h; e.setAttribute('data-fg',h); } }
   function pintaListas(){
-    var q=st.Q[st.cep]; if(!q||!BR()) return;
+    var q=st.Q[st.cep]; if(!q||!aqui()) return;
     var ls=linhas(), k, freteSel=null;
     for(k=0;k<ls.length;k++){
       var o=ls[k];
@@ -5153,16 +5204,17 @@ function _startOb14(){
   function faixa(){
     var foot=el('cartFoot'); if(!foot) return;
     var b=el('fgCart'), note=foot.querySelector('.cart-note'), h='', ok=false;
+    if(EU()) pedeEU(paisAtual());
     if(ativo()&&(window.CART||[]).length&&!cupom()){
-      var cep=cepAtual(), r=cep?st.regras[cep]:null;
-      if(cep&&cep.length===8&&!r) pede(cep);
-      if(!r){ h='<span class="fg-ic">\ud83d\ude9a</span>'+t('apartir').replace('{g}',brl0(c(st.cfg.geral))).replace('{s}',brl0(c(st.cfg.sp))); }
+      var cep=cepAtual(), r=EU()?(st.regras['EU:'+paisAtual()]||null):(cep?st.regras[cep]:null);
+      if(BR()&&cep&&cep.length===8&&!r) pede(cep);
+      if(!r){ if(BR()) h='<span class="fg-ic">\ud83d\ude9a</span>'+t('apartir').replace('{g}',brl0(c(st.cfg.geral))).replace('{s}',brl0(c(st.cfg.sp))); }
       else if(r.min!=null){
         var S=sub(), M=c(r.min);
         if(S<M){ h='<span class="fg-ic">\ud83d\ude9a</span>'+t('falta').replace('{v}',brl(M-S))+'<div class="fg-bar"><i style="width:'+Math.max(4,Math.min(100,Math.round(S/M*100)))+'%"></i></div>'; }
         else {
           ok=true;
-          var q=st.Q[cep], teto=(r.teto==null)?null:c(r.teto);
+          var q=(EU()&&cep&&cep.split('|')[0]!==paisAtual())?null:st.Q[cep], teto=(r.teto==null)?null:c(r.teto);
           if(teto==null||(q&&q.menor<=teto)) h='<span class="fg-ic">\u2713</span>'+t('ganhou');
           else h='<span class="fg-ic">\u2713</span>'+t(q?'paga':'pagaAte').replace('{v}',brl(teto));
         }
@@ -5177,7 +5229,7 @@ function _startOb14(){
   }
   function avisoCupom(){
     var box=el('fpCup'), a=el('fgAv');
-    var r=st.regras[cepAtual()]||null;
+    var r=EU()?(st.regras['EU:'+paisAtual()]||null):(st.regras[cepAtual()]||null);
     var quer=ativo()&&cupom()&&!!box&&box.style.display!=='none'&&!(r&&r.min==null);
     if(!quer){ if(a&&a.parentNode) a.parentNode.removeChild(a); return; }
     css();
@@ -5185,7 +5237,7 @@ function _startOb14(){
     poe(a,'\u26a0 '+t('cupom'));
   }
   function pinta(){
-    try{ if(st.cfg&&st.cfg.ativo) css(); }catch(e){}
+    try{ if(ativo()) css(); }catch(e){}
     try{ pintaListas(); }catch(e){}
     try{ faixa(); }catch(e){}
     try{ avisoCupom(); }catch(e){}
@@ -5193,8 +5245,8 @@ function _startOb14(){
 
   /* ---------- rede: cotacao e pedido ---------- */
   function carimboDoPedido(b){
-    if(!BR()) return '';
-    var q=st.Q[dig(b.cliente&&b.cliente.cep)]; if(!q) return '';
+    if(!aqui()) return '';
+    var q=EU()?st.Q[chaveEU((b.cliente&&b.cliente.pais)||paisAtual(),b.cliente&&b.cliente.cep)]:st.Q[dig(b.cliente&&b.cliente.cep)]; if(!q) return '';
     var f=(window.FP&&FP.frete&&FP.frete.price!=null)?FP.frete:b.frete;
     var o=(f&&f.label)?acha(q,f.label):null;
     return (o&&o.tk)||'';
@@ -5214,12 +5266,17 @@ function _startOb14(){
     }catch(e){}
     var cot=null;
     try{
-      if(post&&/\/frete(\?|$)/.test(u)&&BR()){
+      if(post&&/\/frete(\?|$)/.test(u)&&aqui()){
         var q=JSON.parse(init.body);
-        if(q&&q.region==='BR'&&Array.isArray(q.items)){
+        if(q&&q.region==='BR'&&BR()&&Array.isArray(q.items)){
           var it=itens(); if(it.length) q.items=it;
           init=Object.assign({},init,{body:JSON.stringify(q)});
           cot={cep:dig(q.postal_code||q.cep), chave:dig(q.postal_code||q.cep)+'|'+JSON.stringify(q.items)};
+        } else if(q&&q.region==='EU'&&EU()&&Array.isArray(q.items)&&pc(q.postal_code||q.cep)){
+          var it2=itens(); if(it2.length) q.items=it2;
+          init=Object.assign({},init,{body:JSON.stringify(q)});
+          var kk=chaveEU(q.country||paisAtual(),q.postal_code||q.cep);
+          cot={cep:kk, chave:'EU|'+kk+'|'+JSON.stringify(q.items), eu:true};
         }
       }
     }catch(e){ cot=null; }
@@ -5237,7 +5294,7 @@ function _startOb14(){
           /* 02/12/2026 (escolha do Rodolfo): opcao mais cara E mais lenta que outra some da lista.
              Ex.: Sao Paulo capital, onde o SEDEX sai mais barato que o PAC -- o PAC (mais caro e
              mais lento) nao aparece. A mais barata nunca some, entao o frete gratis nao muda. */
-          var _vis=d.options.filter(function(o){
+          var _vis=cot.eu?d.options:d.options.filter(function(o){
             var p=Number(o.price), dd=Number(o.days)||0;
             return !d.options.some(function(x){ var xd=Number(x.days)||0; return x!==o&&Number(x.price)<p&&xd>0&&dd>0&&xd<dd; });
           });
@@ -5257,14 +5314,21 @@ function _startOb14(){
   /* qualquer clique numa opcao de entrega: vale para as duas listas */
   document.addEventListener('click',function(e){
     var o=null; try{ o=(e.target&&e.target.closest)?e.target.closest('.fp-frete-opt'):null; }catch(err){}
-    if(!o||!BR()||!st.Q[st.cep]) return;
+    if(!o||!aqui()||!st.Q[st.cep]) return;
     st.sel=ehRet(o)?{ret:true}:{label:nomeDe(o)};
     setTimeout(sincroniza,0);
   },false);
   /* CEP digitado: busca a regra para escrever a faixa certa antes mesmo de calcular */
   document.addEventListener('input',function(e){
-    var a=e.target; if(!a||(a.id!=='fpCep'&&a.id!=='fCep')||!BR()) return;
+    var a=e.target; if(!a||(a.id!=='fpCep'&&a.id!=='fCep')) return;
+    if(EU()){ pinta(); return; }
+    if(!BR()) return;
     var d=dig(a.value); if(d.length===8&&!st.regras[d]) pede(d); else pinta();
+  },true);
+  /* Europa: trocou o pais, a faixa muda na hora (a regra e' por pais) */
+  document.addEventListener('change',function(e){
+    var a=e.target; if(!a||(a.id!=='fpFretePaisSel'&&a.id!=='fPais')||!EU()) return;
+    pedeEU(String(a.value||'')); pinta();
   },true);
   /* a lista da tela "Seus dados" respeita o que foi escolhido na tela do frete */
   function envolveRender(){
@@ -5273,15 +5337,15 @@ function _startOb14(){
       if(typeof o!=='function'||o.__fg) return;
       var f=function(options,carrier,currency){
         try{
-          if(BR()&&st.sel&&Array.isArray(options)&&st.Q[st.cep]){
-            if(st.sel.ret) window._freteEscolhido={label:RET,price:0,carrier:null,currency:'BRL'};
+          if(aqui()&&st.sel&&Array.isArray(options)&&st.Q[st.cep]){
+            if(st.sel.ret){ if(BR()) window._freteEscolhido={label:RET,price:0,carrier:null,currency:'BRL'}; }
             else for(var k=0;k<options.length;k++) if(options[k].label===st.sel.label){
-              window._freteEscolhido={label:options[k].label,price:options[k].price,carrier:carrier||'superfrete',currency:currency||'R$'}; break; }
+              window._freteEscolhido={label:options[k].label,price:options[k].price,carrier:carrier||(EU()?'sendcloud':'superfrete'),currency:currency||(EU()?'\u20ac':'R$')}; break; }
           }
         }catch(e){}
         var r=o.apply(this,arguments);
         try{
-          if(BR()&&st.Q[st.cep]){ var fe=window._freteEscolhido; if(fe&&fe.label) st.sel=(fe.label===RET)?{ret:true}:{label:fe.label}; sincroniza(); }
+          if(aqui()&&st.Q[st.cep]){ var fe=window._freteEscolhido; if(fe&&fe.label) st.sel=(fe.label===RET||(EU()&&/^(RETRAIT|RETIRAR|PICK UP|RECOGER)/.test(String(fe.label))))?{ret:true}:{label:fe.label}; sincroniza(); }
         }catch(e){}
         return r;
       };
@@ -5307,14 +5371,14 @@ function _startOb14(){
             f.dispatchEvent(new Event('input',{bubbles:true}));
           }
           sincroniza(); setTimeout(sincroniza,200);
-        }
+        } else if(EU()){ sincroniza(); setTimeout(sincroniza,200); }
       }catch(e){}
       return r;
     };
   }
   var _ab=window.abrirCarrinho;
-  if(typeof _ab==='function') window.abrirCarrinho=function(){ var r=_ab.apply(this,arguments); try{ pede(''); pinta(); }catch(e){} return r; };
-  function inicia(){ envolveRender(); pede(''); pinta(); setInterval(function(){ pede(''); },300000); }
+  if(typeof _ab==='function') window.abrirCarrinho=function(){ var r=_ab.apply(this,arguments); try{ pede(''); if(EU()) pedeEU(paisAtual()); pinta(); }catch(e){} return r; };
+  function inicia(){ envolveRender(); pede(''); if(EU()) pedeEU(paisAtual()); pinta(); setInterval(function(){ pede(''); },300000); }
   setTimeout(envolveRender,1300); setTimeout(envolveRender,2700);
   if(document.readyState!=='loading') setTimeout(inicia,350); else document.addEventListener('DOMContentLoaded',function(){ setTimeout(inicia,350); });
 })();
