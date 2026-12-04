@@ -3541,6 +3541,9 @@ function _aplicaCatalogoBanco(c){
    viajam junto sem atrapalhar: eu leio so o p. */
 var _FP_ATALHOS={
   lego:['lego',null], legos:['lego',null],
+  /* link proprio dos Quadros para LEGO (04/12/2026): funparts.com.br/quadros-para-lego
+     (ou /lego). O caminho fica na barra enquanto o cliente esta nos quadros LEGO. */
+  'quadros-para-lego':['lego',null], 'quadro-para-lego':['lego',null], 'quadros-lego':['lego',null],
   miniatura:['mini','incluso'], miniaturas:['mini','incluso'], incluso:['mini','incluso'],
   quadro:['mini','apenas'], quadros:['mini','apenas'], somente:['mini','apenas'],
   /* os dois caminhos de "Somente quadro" (05/10/2026) */
@@ -3642,7 +3645,20 @@ function _fpSlugDoCaminho(){
   var c=String(location.pathname||'/').replace(/^\/+|\/+$/g,'').toLowerCase();
   if(!c || c.indexOf('/')>=0 || c.indexOf('.')>=0) return '';
   /* so os prefixos que o gerador cria: /trocas-e-devolucoes e outras paginas nunca entram aqui */
+  if(_FP_LEGO_CAMINHOS[c]) return c;
   return /^(redoma|quadro|adesivo)(-[a-z0-9]+)+$/.test(c)?c:'';
+}
+/* QUADROS PARA LEGO NA BARRA (04/12/2026): enquanto o cliente esta nos quadros
+   LEGO (da etapa Modelo em diante), a barra mostra funparts.com.br/quadros-para-lego.
+   Voltou para a escolha do tipo, ou trocou de produto: a barra volta para a raiz. */
+var _FP_LEGO_SLUG='quadros-para-lego';
+var _FP_LEGO_CAMINHOS={'quadros-para-lego':1,'quadro-para-lego':1,'quadros-lego':1,'lego':1,'legos':1};
+function _fpNaLego(){
+  try{
+    if(typeof S==='undefined'||!S||S.tipo!=='lego'||S.ehRedoma) return false;
+    var at=document.querySelector('.stab.active'); var st=at?parseInt(at.getAttribute('data-step'),10):0;
+    return !isNaN(st) && st>=1;
+  }catch(e){ return false; }
 }
 function _fpUrlPoe(caminho){
   try{
@@ -3671,7 +3687,9 @@ function _fpUrlSync(){
         if(!_FP_TITULO0) _FP_TITULO0=document.title;
         _fpUrlPoe('/'+_AB_SLUG); _AB_URL_POS=true; document.title=_abT('tt')+' \u00b7 Funparts'; return;
       }
-      _AB_URL_POS=false; _fpUrlVolta(); return;
+      _AB_URL_POS=false;
+      if(_fpNaLego()){ _fpUrlPoe('/'+_FP_LEGO_SLUG); return; }
+      _fpUrlVolta(); return;
     }
     if(it.ab){ _fpUrlPoe('/'+_AB_SLUG); _AB_URL_POS=true; document.title=String(it.n||'').replace(/\s+/g,' ').trim()+' \u00b7 Funparts'; return; }
     var k=(_ehRedoma()?'r':'p')+Number(it.id);
@@ -3758,6 +3776,8 @@ function _fpAtalhoAnuncio(){
     /* link de produto: abre a linha dele e a ficha, como se o cliente tivesse
        clicado na lista (o VOLTAR da ficha leva para essa lista) */
     if(r[2]==='ab' && typeof _smModo==='function'){ _smModo('ab'); setTimeout(_fpUrlSync,0); }
+    /* quadros LEGO: a barra ja mostra /quadros-para-lego (vale tambem para o ?p=lego antigo) */
+    if(r[0]==='lego') setTimeout(_fpUrlSync,0);
     if(_alvo && typeof selInclusoProduto==='function'){
       if(S.incBrandSel!==_alvo.b) selInclusoBrand(_alvo.b);
       selInclusoProduto(_alvo.i);

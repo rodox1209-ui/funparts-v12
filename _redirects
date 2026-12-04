@@ -3,8 +3,7 @@
 # vai para loja.funparts.com.br (a Nuvemshop, ate ser desligada).
 
 # --- categorias que existem no configurador ---
-/quadros-para-lego/*           /?p=lego        301
-/quadros-para-lego             /?p=lego        301
+/quadros-para-lego/*           /quadros-para-lego 301
 /quadros-com-miniatura/*       /?p=miniatura   301
 /quadros-com-miniatura         /?p=miniatura   301
 /redomas-de-acrilico-geral/*   /?p=redoma      301
