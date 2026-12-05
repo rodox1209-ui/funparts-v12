@@ -4312,7 +4312,13 @@ function _startOb14(){
   function lg(){ try{ return (window.FP&&FP.lang)||localStorage.getItem('fp_lang')||'pt'; }catch(e){ return 'pt'; } }
   function T(){ return TX[lg()]||TX.pt; }
   /* S e' declarado com let no app_1.js: nao fica em window.S */
-  function item(){ try{ return (typeof S!=='undefined'&&S&&S.incProduto)||null; }catch(e){ return null; } }
+  /* 05/12/2026: na Redoma com miniatura abstrata a foto grande e' a #abMainPhoto
+     e o produto e' o tamanho escolhido no formulario */
+  function naAb(){ try{ return !!(document.getElementById('abMainPhoto')&&typeof _abNaTela==='function'&&_abNaTela()); }catch(e){ return false; } }
+  function item(){ try{
+    if(naAb()) return (typeof _abItemSel==='function'&&_abItemSel())||((typeof _abItens==='function'&&_abItens())||[])[0]||null;
+    return (typeof S!=='undefined'&&S&&S.incProduto)||null; }catch(e){ return null; } }
+  function foto(){ return document.getElementById(naAb()?'abMainPhoto':'catMainPhoto'); }
   /* HEVC (padrao do iPhone) so aparece onde o aparelho toca: nos outros a
      pagina fica como hoje, sem selo -- nunca um video quebrado na tela. */
   var _hevc=null;
@@ -4350,7 +4356,7 @@ function _startOb14(){
   }
   /* a pilula fica no canto da FOTO pintada (object-fit:contain deixa faixas) */
   function pos(){
-    var img=document.getElementById('catMainPhoto'), p=document.getElementById('fpVidPill');
+    var img=foto(), p=document.getElementById('fpVidPill');
     if(!img||!p||!p.parentNode)return;
     var box=p.parentNode, r=img.getBoundingClientRect(), b=box.getBoundingClientRect();
     if(!r.width||!r.height)return;
@@ -4361,7 +4367,7 @@ function _startOb14(){
     p.style.opacity='1';
   }
   function liga(){
-    var img=document.getElementById('catMainPhoto'), p=document.getElementById('fpVidPill');
+    var img=foto(), p=document.getElementById('fpVidPill');
     if(!img||!p)return;
     var box=p.parentNode;
     try{ if(box&&getComputedStyle(box).position==='static') box.style.position='relative'; }catch(e){}
@@ -4385,6 +4391,27 @@ function _startOb14(){
     }catch(e){}
     return h;
   };
+  /* 05/12/2026: a mesma pilula na galeria da Redoma com miniatura abstrata.
+     A galeria de la' nao passa pelo _catGaleriaHTML, entao a pilula entra
+     depois que ela e' montada (e de novo quando o tamanho muda ou o video
+     chega do servidor depois da pagina). */
+  function pilulaAb(){
+    var img=document.getElementById('abMainPhoto'); if(!img||!img.parentNode) return;
+    var box=img.parentNode, p=document.getElementById('fpVidPill');
+    if(!naAb()||!tem()){ if(p&&p.parentNode===box) box.removeChild(p); return; }
+    var it=item(), k=String(it.vid);
+    if(p&&p.parentNode===box&&p.getAttribute('data-vid')===k) return;
+    if(p&&p.parentNode) p.parentNode.removeChild(p);
+    css();
+    box.insertAdjacentHTML('beforeend','<button type="button" id="fpVidPill" class="fp-vpill" data-vid="'+k.replace(/"/g,'')+'" onclick="_fpVidAbre()" aria-label="'+T().v+'"><i>'+PLAY+'</i><span>'+T().v+'</span>'
+      +(it.vdur?('<em>\u00b7 '+tempo(it.vdur)+'</em>'):'')+'</button>');
+    setTimeout(liga,0);
+  }
+  if(typeof window._abGaleria==='function'){
+    var origAb=window._abGaleria;
+    window._abGaleria=function(){ var r=origAb.apply(this,arguments); try{ pilulaAb(); }catch(e){} return r; };
+  }
+  setInterval(function(){ try{ if(document.getElementById('abMainPhoto')) pilulaAb(); }catch(e){} },800);
 
   var _hist=false, _depois=null, _ovf='';
   function modal(){
@@ -4412,7 +4439,7 @@ function _startOb14(){
     var pr=''; try{ if(typeof _brl==='function'&&it.p!=null) pr=_brl(it.p); }catch(e){}
     document.getElementById('fpVidBuy').textContent=T().c+(pr?(' \u00b7 '+pr):'');
     document.getElementById('fpVidErr').style.display='none';
-    var f=document.getElementById('catMainPhoto');
+    var f=foto();
     if(f&&f.src) v.setAttribute('poster',f.src); else v.removeAttribute('poster');
     v.muted=false;
     v.setAttribute('src',BASE+encodeURIComponent(it.vid));
@@ -4441,6 +4468,12 @@ function _startOb14(){
   });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') fecha(true); });
   function compra(){
+    /* abstrata: o pedido comeca no formulario (nome, cor, fotos do carro) */
+    if(naAb()){
+      _depois=function(){ try{ var fm=document.getElementById('abForm'); if(fm) fm.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} };
+      var ev=fecha(true); if(ev) setTimeout(function(){ if(_depois) segue(); },600); else segue();
+      return;
+    }
     _depois=function(){
       if((window.innerWidth||1024)<=720&&typeof window.mobNext==='function') window.mobNext();
       else if(typeof window.goStep==='function') window.goStep(7);
