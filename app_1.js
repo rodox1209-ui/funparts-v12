@@ -6309,6 +6309,12 @@ function _abItens(){
   return out;
 }
 function _abDisponivel(){ try{ return _abItens().length>0; }catch(e){ return false; } }
+/* 06/12/2026: o botao do tamanho diz se e' miniatura de carro ou de moto
+   (pelo nome do produto no painel: tendo "moto" no nome, e' moto) */
+var _AB_ROT='C';
+var _AB_TIPO_T={pt:{carro:'Miniatura Carro',moto:'Miniatura Moto'},en:{carro:'Car miniature',moto:'Motorcycle miniature'},
+  es:{carro:'Miniatura de coche',moto:'Miniatura de moto'},fr:{carro:'Miniature voiture',moto:'Miniature moto'}};
+function _abTipoMini(it){ var t=/(^|[^a-z])motos?([^a-z]|$)|motocicleta|motorcycle/i.test(String((it&&it.n)||''))?'moto':'carro'; var L=_AB_TIPO_T[_abLang()]||_AB_TIPO_T.pt; return L[t]; }
 function _abEscala(it){ var m=String((it&&it.n)||'').match(/1\s*:\s*\d+/); return m?m[0].replace(/\s+/g,''):String((it&&it.n)||''); }
 function _abEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function _abMedida(it){ var m=_redomaMedida(it); return m?m.replace(/ x /g,' \u00d7 '):''; }
@@ -6341,6 +6347,8 @@ function _abCss(){
   +'.ab-sz .o.sel{border-color:var(--orange);background:rgba(232,96,10,.07)}'
   +".ab-sz .o .e{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;color:#fff;letter-spacing:.5px}"
   +'.ab-sz .o.sel .e{color:var(--orange)}'
+  +'.ab-sz .o .k{font-size:9.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--t2);margin-bottom:3px;line-height:1.3}'
+  +'.ab-sz .o.sel .k{color:#f0873a}'
   +'.ab-sz .o .m{font-size:11px;color:var(--t2);margin-top:2px}'
   +".ab-sz .o .p{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#fff;margin-top:6px}"
   +'.ab-fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}'
@@ -6413,8 +6421,9 @@ function _abDesenha(){
   var sz=its.map(function(it){
     var on=String(it.id)===String(_AB.sel), md=_abMedida(it);
     return '<div class="o'+(on?' sel':'')+'" data-ab-sz="'+_abEsc(it.id)+'" onclick="_abTamanho(this.getAttribute(\'data-ab-sz\'))">'
-      +'<div class="e">'+_abEsc(_abT('esc'))+' '+_abEsc(_abEscala(it))+'</div>'
-      +(md?'<div class="m">'+_abEsc(_abT('red'))+' '+_abEsc(md)+'</div>':'')
+      +(_AB_ROT==='A'?('<div class="e">'+_abEsc(_abTipoMini(it))+' - '+_abEsc(_abT('esc'))+' '+_abEsc(_abEscala(it))+'</div>'+(md?'<div class="m">'+_abEsc(_abT('red'))+' '+_abEsc(md)+'</div>':''))
+       :_AB_ROT==='C'?('<div class="e">'+_abEsc(_abTipoMini(it))+'</div><div class="m">'+_abEsc(_abT('esc'))+' '+_abEsc(_abEscala(it))+(md?' \u00b7 '+_abEsc(_abT('red'))+' '+_abEsc(md):'')+'</div>')
+       :('<div class="k">'+_abEsc(_abTipoMini(it))+'</div><div class="e">'+_abEsc(_abT('esc'))+' '+_abEsc(_abEscala(it))+'</div>'+(md?'<div class="m">'+_abEsc(_abT('red'))+' '+_abEsc(md)+'</div>':'')))
       +'<div class="p">'+_abEsc(_brl(it.p))+'</div></div>';
   }).join('');
   var ph=_AB_LADOS.map(function(l){
