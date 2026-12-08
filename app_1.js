@@ -3555,7 +3555,10 @@ var _FP_ATALHOS={
   display:['redoma',null], displays:['redoma',null], acrilico:['redoma',null],
   /* link proprio da Redoma com miniatura abstrata (02/12/2026):
      funparts.com.br/redoma-com-miniatura-abstrata (ou ?p=abstrata) */
-  'redoma-com-miniatura-abstrata':['redoma',null,'ab'], abstrata:['redoma',null,'ab'], 'miniatura-abstrata':['redoma',null,'ab']
+  'redoma-com-miniatura-abstrata':['redoma',null,'ab'], abstrata:['redoma',null,'ab'], 'miniatura-abstrata':['redoma',null,'ab'],
+  /* link proprio do PERSONALIZE das redomas (redoma sob medida, 08/12/2026):
+     funparts.com.br/redoma-sob-medida (tambem /redoma-personalizada e ?p=sob-medida) */
+  'redoma-sob-medida':['redoma',null,'sm'], 'redoma-personalizada':['redoma',null,'sm'], 'sob-medida':['redoma',null,'sm']
 };
 /* o atalho de redoma depende do catalogo do banco, que chega DEPOIS da pagina.
    Quem vem de anuncio e' visitante novo: nao tem copia guardada no navegador,
@@ -3652,6 +3655,28 @@ function _fpSlugDoCaminho(){
    LEGO (da etapa Modelo em diante), a barra mostra funparts.com.br/quadros-para-lego.
    Voltou para a escolha do tipo, ou trocou de produto: a barra volta para a raiz. */
 var _FP_LEGO_SLUG='quadros-para-lego';
+/* PERSONALIZE das redomas na barra (08/12/2026): formulario da redoma sob medida
+   aberto = funparts.com.br/redoma-sob-medida; saiu dele, a barra volta para a raiz */
+var _FP_SM_SLUG='redoma-sob-medida';
+function _fpNaSobMedida(){
+  try{
+    if(typeof S==='undefined'||!S||S.smModo!=='sm'||!(typeof _ehRedoma==='function'&&_ehRedoma())) return false;
+    var f=document.getElementById('smForm');
+    return !!(f&&f.style.display!=='none'&&f.getClientRects().length);
+  }catch(e){ return false; }
+}
+/* trocar entre Redoma pronta / Personalize / Miniatura abstrata nao passa pelo
+   goStep: depois de cada troca a barra e' conferida de novo */
+(function(){
+  function liga(){
+    if(typeof window._smModo!=='function' || window._smModo.__fpUrl) return;
+    var o=window._smModo;
+    window._smModo=function(){ var r=o.apply(this,arguments); setTimeout(_fpUrlSync,0); return r; };
+    window._smModo.__fpUrl=1;
+  }
+  if(document.readyState==='complete') setTimeout(liga,0);
+  else window.addEventListener('load',function(){ setTimeout(liga,0); });
+})();
 var _FP_LEGO_CAMINHOS={'quadros-para-lego':1,'quadro-para-lego':1,'quadros-lego':1,'lego':1,'legos':1};
 function _fpNaLego(){
   try{
@@ -3689,6 +3714,7 @@ function _fpUrlSync(){
       }
       _AB_URL_POS=false;
       if(_fpNaLego()){ _fpUrlPoe('/'+_FP_LEGO_SLUG); return; }
+      if(_fpNaSobMedida()){ _fpUrlPoe('/'+_FP_SM_SLUG); return; }
       _fpUrlVolta(); return;
     }
     if(it.ab){ _fpUrlPoe('/'+_AB_SLUG); _AB_URL_POS=true; document.title=String(it.n||'').replace(/\s+/g,' ').trim()+' \u00b7 Funparts'; return; }
@@ -3738,6 +3764,11 @@ function _fpAtalhoAnuncio(){
   if(!r) return;
   /* catalogo ainda nao chegou: em vez de abrir a categoria vazia, eu espero */
   /* miniatura abstrata: espera o banco dizer se ela existe; sem ela, abre as redomas */
+  /* Personalize: espera o banco dizer se ele existe nesta regiao; sem ele, abre as redomas */
+  if(r[2]==='sm' && !(typeof _smDisponivel==='function' && _smDisponivel())){
+    if(!_FP_CAT_RESPONDEU){ _FP_ATALHO_ESPERA=true; return; }
+    _fpUrlVolta(); r=_FP_ATALHOS.redoma;
+  }
   if(r[2]==='ab' && !(typeof _abDisponivel==='function' && _abDisponivel())){
     if(!_FP_CAT_RESPONDEU){ _FP_ATALHO_ESPERA=true; return; }
     _fpUrlVolta(); r=_FP_ATALHOS.redoma;
@@ -3776,6 +3807,7 @@ function _fpAtalhoAnuncio(){
     /* link de produto: abre a linha dele e a ficha, como se o cliente tivesse
        clicado na lista (o VOLTAR da ficha leva para essa lista) */
     if(r[2]==='ab' && typeof _smModo==='function'){ _smModo('ab'); setTimeout(_fpUrlSync,0); }
+    if(r[2]==='sm' && typeof _smModo==='function'){ _smModo('sm',true); setTimeout(_fpUrlSync,0); }
     /* quadros LEGO: a barra ja mostra /quadros-para-lego (vale tambem para o ?p=lego antigo) */
     if(r[0]==='lego') setTimeout(_fpUrlSync,0);
     if(_alvo && typeof selInclusoProduto==='function'){
