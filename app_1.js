@@ -6962,6 +6962,47 @@ function _fkLinhas(r){
   ];
 }
 
+/* =============== VER FOTOS DO PRODUTO (celular, 12/12/2026) ===============
+   No celular as fotos ficam ACIMA dos menus das redomas; quando o cliente toca
+   num menu (Redoma pronta, Personalize, Miniatura abstrata, Funko Pop) o
+   formulario abre abaixo e as fotos saem da tela sem ele perceber. Este botao
+   estreito, na largura dos menus, aparece so depois do toque (ou do link
+   direto) e rola a tela ate a galeria. No computador nao existe (CSS). */
+var _VF_T={pt:'Ver fotos do produto',en:'See product photos',es:'Ver fotos del producto',fr:'Voir les photos du produit'};
+function _vfCss(){
+  if(document.getElementById('vfCss')) return;
+  var st=document.createElement('style'); st.id='vfCss';
+  st.textContent=
+   ".vf-btn{display:none;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;margin:10px 0 2px;padding:9px 12px;border-radius:8px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12.5px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;border:1px solid var(--orange);background:var(--orange);color:#fff;-webkit-tap-highlight-color:transparent}"
+  +'.vf-btn svg{width:14px;height:14px;flex:none}'
+  +'.vf-btn:active{filter:brightness(.92)}'
+  +'@media (max-width:720px){.vf-btn.on{display:flex}}';
+  (document.head||document.documentElement).appendChild(st);
+}
+function _vfBotao(box){
+  var cards=box?box.querySelector('.sm-cards'):null; if(!cards) return;
+  _vfCss();
+  var b=document.getElementById('vfBtn');
+  if(!b){
+    b=document.createElement('div'); b.id='vfBtn'; b.className='vf-btn'; b.setAttribute('role','button');
+    b.setAttribute('onclick','_vfIr()');
+    cards.parentNode.insertBefore(b,cards.nextSibling);
+  }
+  var l='pt'; try{ l=_abLang(); }catch(e){}
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>'+_abEsc(_VF_T[l]||_VF_T.pt)+'</span>';
+}
+/* aparece quando o cliente escolhe um menu (toque ou link direto); a montagem
+   silenciosa da tela nao mexe nele */
+function _vfMostra(on){ var b=document.getElementById('vfBtn'); if(b) b.classList.toggle('on',!!on); }
+function _vfIr(){
+  try{
+    var alvo=document.getElementById('miniStep1HeroImg'); if(!alvo) return;
+    var h=document.querySelector('header'); var off=(h?h.getBoundingClientRect().height:0)+8;
+    var y=alvo.getBoundingClientRect().top+(window.pageYOffset||0)-off;
+    window.scrollTo({top:Math.max(0,y),behavior:'smooth'});
+  }catch(e){}
+}
+
 /* =============== REDOMA SOB MEDIDA ===============
    O cliente escolhe "Personalize" na tela das redomas, digita largura x
    profundidade x altura (medida interna do vao, em cm), e o preco aparece na
@@ -7009,7 +7050,7 @@ function _smEscolha(grid){
   var sec=document.getElementById('miniInclusoAISection'); if(!sec||!grid) return;
   var box=document.getElementById('smEscolha');
   var ehR=false; try{ ehR=_ehRedoma(); }catch(e){}
-  if(!ehR||(!_smDisponivel()&&!_abDisponivel())){
+  if(!ehR||(!_smDisponivel()&&!_abDisponivel()&&!_fkDisponivel())){
     /* sem Personalize nesta regiao: a tela volta a ser exatamente a de hoje,
        inclusive se o cliente estava no formulario quando trocou de regiao */
     if(box)box.style.display='none';
@@ -7047,6 +7088,7 @@ function _smEscolha(grid){
   if(_cP)_cP.style.gridColumn=_smOk?'':'1/-1';
   _abCard(box);
   _fkCard(box);
+  _vfBotao(box);
   if(S.smModo==='sm'&&!_smOk) S.smModo='pronta';
   if(S.smModo==='ab'&&!_abDisponivel()) S.smModo='pronta';
   if(S.smModo==='fk'&&!_fkDisponivel()) S.smModo='pronta';
@@ -7084,6 +7126,7 @@ function _smTxtImg(){
 }
 function _smModo(m,silencioso){
   S.smModo=(m==='sm'||m==='ab'||m==='fk')?m:'pronta';
+  if(!silencioso) _vfMostra(true);   /* celular: botao "ver fotos do produto" */
   var a=document.getElementById('smCardPronta'), b=document.getElementById('smCardSm');
   if(a)a.classList.toggle('sel',S.smModo==='pronta');
   if(b)b.classList.toggle('sel',S.smModo==='sm');
