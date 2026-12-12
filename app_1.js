@@ -3346,6 +3346,7 @@ function _galMiniFotos(){
     /* miniatura abstrata (02/12/2026): com o botao aberto, a caixa da
        esquerda mostra as fotos do tamanho escolhido (as do painel) */
     try{ if(S&&S.smModo==='ab'&&typeof _abFotosPalco==='function'){ var _fa=_abFotosPalco(); if(_fa.length) return _fa; } }catch(e){}
+    try{ if(S&&S.smModo==='fk'&&typeof _fkFotosPalco==='function'){ var _ff=_fkFotosPalco(); if(_ff.length) return _ff; } }catch(e){}
     var r=_galMiniLista(_GAL_RED_PREFIXO);
     if(r.length) return r;          /* galeria propria: manda nela */
   }
@@ -3501,6 +3502,7 @@ function _aplicaCatalogoBanco(c){
     if(c.redoma) Object.keys(c.redoma).forEach(function(k){ REDOMA_CATALOG[k]=c.redoma[k]; });
     REDOMA_SM=c.redoma_sm||null;
     REDOMA_AB=c.redoma_ab||null;   /* miniatura abstrata (02/12/2026) */
+    REDOMA_FK=c.redoma_fk||null;   /* redoma para Funko Pop (12/12/2026) */
     _mostraCardRedoma();
     var _ibR=document.getElementById('inclusoBrands');
     if(_ehRedoma() && _ibR) renderInclusoBrands();
@@ -3556,6 +3558,9 @@ var _FP_ATALHOS={
   /* link proprio da Redoma com miniatura abstrata (02/12/2026):
      funparts.com.br/redoma-com-miniatura-abstrata (ou ?p=abstrata) */
   'redoma-com-miniatura-abstrata':['redoma',null,'ab'], abstrata:['redoma',null,'ab'], 'miniatura-abstrata':['redoma',null,'ab'],
+  /* link proprio da Redoma para Funko Pop (12/12/2026):
+     funparts.com.br/redoma-para-funko-pop (tambem /funko-pop, /funko e ?p=funko) */
+  'redoma-para-funko-pop':['redoma',null,'fk'], 'funko-pop':['redoma',null,'fk'], funko:['redoma',null,'fk'],
   /* link proprio do PERSONALIZE das redomas (redoma sob medida, 08/12/2026):
      funparts.com.br/redoma-sob-medida (tambem /redoma-personalizada e ?p=sob-medida) */
   'redoma-sob-medida':['redoma',null,'sm'], 'redoma-personalizada':['redoma',null,'sm'], 'sob-medida':['redoma',null,'sm']
@@ -3649,6 +3654,7 @@ function _fpSlugDoCaminho(){
   if(!c || c.indexOf('/')>=0 || c.indexOf('.')>=0) return '';
   /* so os prefixos que o gerador cria: /trocas-e-devolucoes e outras paginas nunca entram aqui */
   if(_FP_LEGO_CAMINHOS[c]) return c;
+  if(c==='funko-pop'||c==='funko') return c;   /* atalhos curtos da Redoma para Funko Pop (12/12/2026) */
   return /^(redoma|quadro|adesivo)(-[a-z0-9]+)+$/.test(c)?c:'';
 }
 /* QUADROS PARA LEGO NA BARRA (04/12/2026): enquanto o cliente esta nos quadros
@@ -3713,11 +3719,18 @@ function _fpUrlSync(){
         _fpUrlPoe('/'+_AB_SLUG); _AB_URL_POS=true; document.title=_abT('tt')+' \u00b7 Funparts'; return;
       }
       _AB_URL_POS=false;
+      /* formulario da redoma para Funko Pop aberto: a barra mostra o link dele */
+      if(typeof _fkNaTela==='function' && _fkNaTela()){
+        if(!_FP_TITULO0) _FP_TITULO0=document.title;
+        _fpUrlPoe('/'+_FK_SLUG); _FK_URL_POS=true; document.title=_fkT('tt')+' \u00b7 Funparts'; return;
+      }
+      _FK_URL_POS=false;
       if(_fpNaLego()){ _fpUrlPoe('/'+_FP_LEGO_SLUG); return; }
       if(_fpNaSobMedida()){ _fpUrlPoe('/'+_FP_SM_SLUG); return; }
       _fpUrlVolta(); return;
     }
     if(it.ab){ _fpUrlPoe('/'+_AB_SLUG); _AB_URL_POS=true; document.title=String(it.n||'').replace(/\s+/g,' ').trim()+' \u00b7 Funparts'; return; }
+    if(it.fk){ _fpUrlPoe('/'+_FK_SLUG); _FK_URL_POS=true; document.title=String(it.n||'').replace(/\s+/g,' ').trim()+' \u00b7 Funparts'; return; }
     var k=(_ehRedoma()?'r':'p')+Number(it.id);
     var s=_fpSlugMapa().porK[k]; if(!s){ _fpUrlVolta(); return; }
     if(!_FP_TITULO0) _FP_TITULO0=document.title;
@@ -3773,6 +3786,10 @@ function _fpAtalhoAnuncio(){
     if(!_FP_CAT_RESPONDEU){ _FP_ATALHO_ESPERA=true; return; }
     _fpUrlVolta(); r=_FP_ATALHOS.redoma;
   }
+  if(r[2]==='fk' && !(typeof _fkDisponivel==='function' && _fkDisponivel())){
+    if(!_FP_CAT_RESPONDEU){ _FP_ATALHO_ESPERA=true; return; }
+    _fpUrlVolta(); r=_FP_ATALHOS.redoma;
+  }
   if(r[0]==='redoma' && typeof _temRedoma==='function' && !_temRedoma()){
     _FP_ATALHO_ESPERA=true;
     return;
@@ -3807,6 +3824,7 @@ function _fpAtalhoAnuncio(){
     /* link de produto: abre a linha dele e a ficha, como se o cliente tivesse
        clicado na lista (o VOLTAR da ficha leva para essa lista) */
     if(r[2]==='ab' && typeof _smModo==='function'){ _smModo('ab'); setTimeout(_fpUrlSync,0); }
+    if(r[2]==='fk' && typeof _smModo==='function'){ _smModo('fk'); setTimeout(_fpUrlSync,0); }
     if(r[2]==='sm' && typeof _smModo==='function'){ _smModo('sm',true); setTimeout(_fpUrlSync,0); }
     /* quadros LEGO: a barra ja mostra /quadros-para-lego (vale tambem para o ?p=lego antigo) */
     if(r[0]==='lego') setTimeout(_fpUrlSync,0);
@@ -4074,6 +4092,8 @@ function _abreProdutoIncluso(it,b,i){
   var d=document.getElementById('ip2Desc');
   if(d && _ehRedoma() && it.ab){
     d.innerHTML=_abFicha(it,b);   /* miniatura abstrata: veiculo, cor, ano, fotos, prazo */
+  } else if(d && _ehRedoma() && it.fk){
+    d.innerHTML=_fkFicha(it,b);   /* funko pop: tamanho, funko, imagem do fundo, prazo */
   } else if(d && _ehRedoma()){
     /* a redoma tem ficha propria: medida, material e o texto de venda que o
        Rodolfo escreve no painel. Nada de escala, moldura ou miniatura. */
@@ -4730,7 +4750,7 @@ function _cartMontaItem(){
       id:'it'+Date.now()+Math.random().toString(36).slice(2,7),
       via:'catalogo', tipo:'redoma',
       titulo:r.n, sub:(S.incBrand||S.incBrandSel||''),
-      linhas:r.ab?_abLinhas(r):[_med, (r.sm&&r.sm.imp)?('Impress\u00e3o UV no fundo ('+r.sm.l+' \u00d7 '+r.sm.a+' cm) \u2014 '+((r.sm.img)?'imagem enviada':'imagem a enviar pelo cliente')):'',
+      linhas:r.ab?_abLinhas(r):r.fk?_fkLinhas(r):[_med, (r.sm&&r.sm.imp)?('Impress\u00e3o UV no fundo ('+r.sm.l+' \u00d7 '+r.sm.a+' cm) \u2014 '+((r.sm.img)?'imagem enviada':'imagem a enviar pelo cliente')):'',
               'Enviada desmontada \u2014 montagem por encaixe',
               'Produ\u00e7\u00e3o em 7 dias \u00fateis'].filter(function(x){return !!x;}),
       preco:r.p,
@@ -4744,7 +4764,9 @@ function _cartMontaItem(){
             produto:r.n, medida:_med, larg:r.larg, prof:r.prof, alt:r.alt,
             preco:r.p,
             /* miniatura abstrata: o veiculo do cliente e as chaves das fotos */
-            redoma_ab:(r.ab?{nome:r.ab.nome,cor:r.ab.cor,ano:r.ab.ano,escala:r.ab.escala,fotos:Object.assign({},r.ab.fotos||{}),tok:r.ab.tok}:undefined) }
+            redoma_ab:(r.ab?{nome:r.ab.nome,cor:r.ab.cor,ano:r.ab.ano,escala:r.ab.escala,fotos:Object.assign({},r.ab.fotos||{}),tok:r.ab.tok}:undefined),
+            /* funko pop: o funko do cliente, o tamanho e a chave da imagem do fundo */
+            redoma_fk:(r.fk?{nome:r.fk.nome,tam:r.fk.tam,img:r.fk.img||'',tok:r.fk.tok}:undefined) }
     };
   }
   var catalogo=(S.tipo==='mini'&&S.miniChoice==='incluso'&&S.incProduto);
@@ -4828,6 +4850,7 @@ function adicionarAoCarrinho(){
   _cartToast(it.titulo);
   if(typeof _botoesResumo==='function')_botoesResumo(true);
   if(it.cfg&&it.cfg.redoma_ab){ try{ _abNovo(); }catch(e){} }
+  if(it.cfg&&it.cfg.redoma_fk){ try{ _fkNovo(); }catch(e){} }
   _cartThumb(src,function(thumb){
     if(!thumb)return;
     var alvo=CART.filter(function(x){return x.id===it.id;})[0];
@@ -4926,6 +4949,7 @@ function _cartAssina(i){
        iguais SAO o mesmo produto para quem esta comprando. */
     /* miniatura abstrata: cada carro e' um produto (o mesmo carro repetido, nao) */
     if(c.redoma_ab&&c.redoma_ab.tok)return 'rab|'+c.redoma_id+'|'+c.redoma_ab.tok;
+    if(c.redoma_fk&&c.redoma_fk.tok)return 'rfk|'+c.redoma_id+'|'+c.redoma_fk.tok;
     if(c.redoma_sm&&c.redoma_sm.l)return 'rsm|'+c.redoma_sm.l+'x'+c.redoma_sm.p+'x'+c.redoma_sm.a+(c.redoma_sm.imp?'|imp':'');
     if(c.redoma_id!=null&&c.redoma_id!=='')return 'r'+c.redoma_id;
     if(c.produto_id!=null&&c.produto_id!=='')return 'p'+c.produto_id;
@@ -6550,7 +6574,7 @@ function _abConfirma(){
   }
   if(!_AB.tok) _AB.tok='ab'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   var fotos={}, prevs=[];
-  _AB_LADOS.forEach(function(l){ var x=_AB.fotos[l]; if(x&&x.chave) fotos[l]=x.chave; if(x&&x.prev) prevs.push(x.prev); });
+  _AB_LADOS.forEach(function(l){ var x=_AB.fotos[l]; if(x){ x.tok=_AB.tok; } if(x&&x.chave) fotos[l]=x.chave; if(x&&x.prev) prevs.push(x.prev); });
   var prod=Object.assign({},it);
   delete prod._cat;
   prod.ab={nome:String(_AB.nome).trim().slice(0,80),cor:String(_AB.cor).trim().slice(0,40),ano:String(_AB.ano).trim().slice(0,9),
@@ -6586,10 +6610,10 @@ function _abArquivo(inp){
         var x={prev:prev,chave:'',erro:false,n:(Date.now())};
         _AB.fotos[l]=x; _abPintaFoto(l);
         _subirImagemItem(orig,function(chave){
-          if(_AB.fotos[l]!==x) return;           /* o cliente ja trocou esta foto */
+          if(_AB.fotos[l]&&_AB.fotos[l]!==x) return;   /* o cliente ja trocou esta foto (zerada pelo carrinho nao conta) */
           if(!chave){ x.erro=true; _abPintaFoto(l); return; }
           x.chave=chave; _abPintaFoto(l);
-          _abChaveChegou(l,chave);
+          _abChaveChegou(l,chave,x.tok||_AB.tok);
         });
       });
     });
@@ -6598,9 +6622,8 @@ function _abArquivo(inp){
 }
 /* a foto terminou de subir depois que o cliente ja seguiu: a chave entra no
    produto aberto e no item do carrinho (o mesmo pedido, pelo tok) */
-function _abChaveChegou(l,chave){
+function _abChaveChegou(l,chave,tok){
   try{
-    var tok=_AB.tok;
     if(!tok) return;
     var p=S.incProduto;
     if(p&&p.ab&&p.ab.tok===tok){ p.ab.fotos=p.ab.fotos||{}; p.ab.fotos[l]=chave; }
@@ -6641,6 +6664,301 @@ function _abLinhas(r){
     'Ve\u00edculo: '+a.nome+' \u00b7 Cor: '+a.cor+' \u00b7 Ano: '+a.ano,
     env.length?('Fotos enviadas: '+env.join(', ')+(fal.length?(' \u00b7 a enviar: '+fal.join(', ')):'')):'Fotos do ve\u00edculo: a enviar pelo cliente (WhatsApp)',
     'Produ\u00e7\u00e3o em '+_AB_PRAZO+' dias \u00fateis'
+  ];
+}
+
+/* =============== REDOMA PARA FUNKO POP (personalizado) (12/12/2026) ===============
+   Quarto cartao na tela das redomas, abaixo da miniatura abstrata. O cliente
+   escolhe o tamanho (os produtos da categoria marcada como "Funko Pop" no
+   painel: Padrao, Super, Jumbo e Mega), diz qual e' o Funko dele e pode mandar
+   a imagem que vai impressa no fundo da redoma.
+   De onde vem o que aparece:
+     . tamanhos, medidas, precos (R$ e euro) e fotos do produto: do /catalogo
+       (redoma_fk), que o painel controla -- e' cadastro de redoma comum, numa
+       categoria marcada como "Funko Pop"
+     . o preco cobrado: o servidor busca pelo id da redoma, como em qualquer
+       redoma pronta; o navegador so mostra
+   A imagem e' opcional (escolha do Rodolfo): sobe para o servidor assim que o
+   cliente escolhe, e so a chave vai no pedido. Sem imagem a compra segue; a
+   producao pede depois pelo WhatsApp. Reaproveita o estilo (.ab-*) e a galeria
+   da miniatura abstrata. Fonte so em ASCII (\u) de proposito. */
+var REDOMA_FK=null;
+var _FK={sel:null,nome:'',img:null,tok:''};
+var _FK_PRAZO=10;
+var _FK_ROT='B';
+var _FK_T={
+  pt:{tt:'Redoma para Funko Pop',tg:'Personalizado',sb:'Escolha o tamanho do seu Funko e a imagem do fundo',de:'a partir de',tam:'Escolha o tamanho',red:'Redoma',
+      maior:'O mais comum',qual:'Qual \u00e9 o seu Funko?',nome:'Nome do Funko',ph:'Ex.: Batman #01',img:'Imagem do fundo',opc:'(opcional)',envie:'Toque para enviar a imagem',
+      dica:'Ela \u00e9 impressa na parede de tr\u00e1s da redoma. Se preferir, mande depois da compra pelo WhatsApp.',
+      sobe:'Enviando\u2026',erro:'N\u00e3o consegui enviar esta imagem. Toque para tentar de novo.',troca:'Toque para trocar',sua:'Sua redoma',
+      s1:'Redoma de acr\u00edlico cristal com base',s2:'Fundo impresso em UV com a imagem que voc\u00ea escolher',s3:'Medida interna {m} cm',s4:'Produzida sob encomenda \u00b7 {d} dias \u00fateis',
+      falta:'Diga qual \u00e9 o seu Funko para continuar.',cont:'Continuar \u2192',
+      fCat:'Categoria',fTam:'Tamanho',fMed:'Medida da redoma',fFunko:'Funko',fImg:'Imagem do fundo',fEnv:'enviada',fAenv:'a enviar pelo WhatsApp',fPrazo:'Prazo de produ\u00e7\u00e3o',fDias:'{d} dias \u00fateis',
+      padrao:'Funko Padr\u00e3o',super:'Funko Super',jumbo:'Funko Jumbo',mega:'Funko Mega',
+      hPadrao:'Funko de 10 cm (3,75")',hSuper:'Funko de 15 cm (6")',hJumbo:'Funko de 25 cm (10")',hMega:'Funko de 46 cm (18")'},
+  en:{tt:'Display case for Funko Pop',tg:'Custom',sb:'Choose your Funko size and the background image',de:'from',tam:'Choose the size',red:'Case',
+      maior:'Most common',qual:'Which Funko is yours?',nome:'Funko name',ph:'E.g. Batman #01',img:'Background image',opc:'(optional)',envie:'Tap to upload the image',
+      dica:'It is printed on the back wall of the case. If you prefer, send it after checkout on WhatsApp.',
+      sobe:'Uploading\u2026',erro:'This image could not be sent. Tap to try again.',troca:'Tap to change',sua:'Your display case',
+      s1:'Crystal acrylic case with base',s2:'UV-printed background with the image you choose',s3:'Inner size {m} cm',s4:'Made to order \u00b7 {d} business days',
+      falta:'Tell us which Funko is yours to continue.',cont:'Continue \u2192',
+      fCat:'Category',fTam:'Size',fMed:'Case size',fFunko:'Funko',fImg:'Background image',fEnv:'sent',fAenv:'to be sent on WhatsApp',fPrazo:'Production time',fDias:'{d} business days',
+      padrao:'Standard Funko',super:'Super Funko',jumbo:'Jumbo Funko',mega:'Mega Funko',
+      hPadrao:'10 cm Funko (3.75")',hSuper:'15 cm Funko (6")',hJumbo:'25 cm Funko (10")',hMega:'46 cm Funko (18")'},
+  es:{tt:'Vitrina para Funko Pop',tg:'Personalizado',sb:'Elige el tama\u00f1o de tu Funko y la imagen del fondo',de:'desde',tam:'Elige el tama\u00f1o',red:'Vitrina',
+      maior:'El m\u00e1s com\u00fan',qual:'\u00bfCu\u00e1l es tu Funko?',nome:'Nombre del Funko',ph:'Ej.: Batman #01',img:'Imagen del fondo',opc:'(opcional)',envie:'Toca para enviar la imagen',
+      dica:'Se imprime en la pared trasera de la vitrina. Si prefieres, env\u00edala despu\u00e9s de la compra por WhatsApp.',
+      sobe:'Enviando\u2026',erro:'No se pudo enviar esta imagen. Toca para intentarlo de nuevo.',troca:'Toca para cambiar',sua:'Tu vitrina',
+      s1:'Vitrina de acr\u00edlico cristal con base',s2:'Fondo impreso en UV con la imagen que elijas',s3:'Medida interna {m} cm',s4:'Hecha por encargo \u00b7 {d} d\u00edas h\u00e1biles',
+      falta:'Dinos cu\u00e1l es tu Funko para continuar.',cont:'Continuar \u2192',
+      fCat:'Categor\u00eda',fTam:'Tama\u00f1o',fMed:'Medida de la vitrina',fFunko:'Funko',fImg:'Imagen del fondo',fEnv:'enviada',fAenv:'a enviar por WhatsApp',fPrazo:'Plazo de producci\u00f3n',fDias:'{d} d\u00edas h\u00e1biles',
+      padrao:'Funko Est\u00e1ndar',super:'Funko Super',jumbo:'Funko Jumbo',mega:'Funko Mega',
+      hPadrao:'Funko de 10 cm (3,75")',hSuper:'Funko de 15 cm (6")',hJumbo:'Funko de 25 cm (10")',hMega:'Funko de 46 cm (18")'},
+  fr:{tt:'Vitrine pour Funko Pop',tg:'Personnalis\u00e9',sb:'Choisissez la taille de votre Funko et l\u2019image de fond',de:'\u00e0 partir de',tam:'Choisissez la taille',red:'Vitrine',
+      maior:'Le plus courant',qual:'Quel est votre Funko\u00a0?',nome:'Nom du Funko',ph:'Ex.\u00a0: Batman #01',img:'Image de fond',opc:'(facultatif)',envie:'Touchez pour envoyer l\u2019image',
+      dica:'Elle est imprim\u00e9e sur la paroi arri\u00e8re de la vitrine. Si vous pr\u00e9f\u00e9rez, envoyez-la apr\u00e8s l\u2019achat sur WhatsApp.',
+      sobe:'Envoi\u2026',erro:'Cette image n\u2019a pas pu \u00eatre envoy\u00e9e. Touchez pour r\u00e9essayer.',troca:'Touchez pour changer',sua:'Votre vitrine',
+      s1:'Vitrine en acrylique cristal avec socle',s2:'Fond imprim\u00e9 UV avec l\u2019image de votre choix',s3:'Dimensions int\u00e9rieures {m} cm',s4:'Fabriqu\u00e9e sur commande \u00b7 {d} jours ouvr\u00e9s',
+      falta:'Indiquez quel est votre Funko pour continuer.',cont:'Continuer \u2192',
+      fCat:'Cat\u00e9gorie',fTam:'Taille',fMed:'Taille de la vitrine',fFunko:'Funko',fImg:'Image de fond',fEnv:'envoy\u00e9e',fAenv:'\u00e0 envoyer sur WhatsApp',fPrazo:'D\u00e9lai de fabrication',fDias:'{d} jours ouvr\u00e9s',
+      padrao:'Funko Standard',super:'Funko Super',jumbo:'Funko Jumbo',mega:'Funko Mega',
+      hPadrao:'Funko de 10 cm (3,75")',hSuper:'Funko de 15 cm (6")',hJumbo:'Funko de 25 cm (10")',hMega:'Funko de 46 cm (18")'}
+};
+function _fkT(k,m){ var L=_FK_T[_abLang()]||_FK_T.pt; var v=(L[k]!=null)?L[k]:_FK_T.pt[k]; return String(v==null?'':v).replace('{d}',_FK_PRAZO).replace('{m}',m||''); }
+/* os tamanhos a venda nesta regiao, do menor preco ao maior (o fp_addons ja
+   trocou o preco pelo euro na Europa e tirou o que nao tem euro) */
+function _fkItens(){
+  var out=[];
+  try{
+    var c=REDOMA_FK||{};
+    Object.keys(c).forEach(function(cat){
+      ((c[cat]||{}).itens||[]).forEach(function(it){ if(it&&Number(it.p)>0) out.push(Object.assign({},it,{_cat:cat})); });
+    });
+  }catch(e){}
+  out.sort(function(a,b){ return Number(a.p)-Number(b.p); });
+  return out;
+}
+function _fkDisponivel(){ try{ return _fkItens().length>0; }catch(e){ return false; } }
+/* o tamanho sai do nome do produto no painel: "...Padrao", "...Super", "...Jumbo", "...Mega" */
+function _fkTam(it){ var n=String((it&&it.n)||''); if(/padr|standard|est[a\u00e1]ndar/i.test(n)) return 'padrao'; if(/super/i.test(n)) return 'super'; if(/jumbo/i.test(n)) return 'jumbo'; if(/mega/i.test(n)) return 'mega'; return ''; }
+function _fkNomeTam(it){ var t=_fkTam(it); return t?_fkT(t):String((it&&it.n)||''); }
+function _fkAjuda(it){ var t=_fkTam(it); return t?_fkT('h'+t.charAt(0).toUpperCase()+t.slice(1)):''; }
+function _fkCss(){
+  if(document.getElementById('fkCss')) return;
+  _abCss();
+  var st=document.createElement('style'); st.id='fkCss';
+  st.textContent=
+   '.fk-sz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}'
+  +'.fk-sz .o{border:1px solid #333;border-radius:8px;background:#0d0d0d;padding:11px 12px;cursor:pointer;min-width:0;position:relative}'
+  +'.fk-sz .o.sel{border-color:var(--orange);background:rgba(232,96,10,.07)}'
+  +".fk-sz .o .e{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#fff;letter-spacing:.5px;line-height:1.1}"
+  +'.fk-sz .o.sel .e{color:var(--orange)}'
+  +'.fk-sz .o .a{font-size:10.5px;color:var(--t3);margin-top:3px;line-height:1.3}'
+  +'.fk-sz .o .m{font-size:10.5px;color:var(--t2);margin-top:3px;line-height:1.3}'
+  +".fk-sz .o .p{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;color:#fff;margin-top:6px}"
+  +'.fk-sz .o.g{grid-column:1/-1;padding:16px 14px;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;border-color:rgba(232,96,10,.55);background:linear-gradient(120deg,rgba(232,96,10,.12),rgba(232,96,10,.02) 60%),#0d0d0d}'
+  +'.fk-sz .o.g.sel{background:linear-gradient(120deg,rgba(232,96,10,.2),rgba(232,96,10,.05) 60%),#0d0d0d}'
+  +'.fk-sz .o.g .e{font-size:26px;letter-spacing:.8px}'
+  +'.fk-sz .o.g .a{font-size:12px}'
+  +'.fk-sz .o.g .m{font-size:12px}'
+  +'.fk-sz .o.g .p{grid-column:2;grid-row:1/span 3;font-size:26px;margin:0;color:var(--orange);text-align:right}'
+  +".fk-sz .o.g .tg{position:absolute;top:-9px;left:12px;background:var(--orange);color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:2px 8px;border-radius:4px}"
+  +'.fk-sz.lista{grid-template-columns:1fr}'
+  +'.fk-sz.lista .o:not(.g){display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;padding:10px 12px}'
+  +'.fk-sz.lista .o:not(.g) .p{grid-column:2;grid-row:1/span 3;margin:0;font-size:17px}'
+  +'@media (max-width:420px){.fk-sz:not(.lista) .o:not(.g) .m{display:none}}'
+  +".fk-img{position:relative;aspect-ratio:16/9;border:1px dashed #4a4a4a;border-radius:8px;background:#0d0d0d center/cover no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--t2);font-family:'Barlow Condensed',sans-serif;font-size:12.5px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;text-align:center;overflow:hidden}"
+  +'.fk-img svg{width:34px;height:auto;opacity:.85}'
+  +'.fk-img.ok{border-style:solid;border-color:var(--orange);color:#fff;justify-content:flex-end;padding-bottom:0;text-shadow:0 1px 3px #000}'
+  +'.fk-img.sobe{border-style:solid;border-color:#666}'
+  +'.fk-img.erro{border-color:#a5442a}'
+  +'.fk-img .st{position:absolute;left:0;right:0;bottom:0;padding:6px 4px;background:rgba(0,0,0,.65);font-size:11px;letter-spacing:.5px}';
+  (document.head||document.documentElement).appendChild(st);
+}
+/* o cartao, dentro da grade dos outros (abaixo da miniatura abstrata) */
+function _fkCard(box){
+  var cards=box?box.querySelector('.sm-cards'):null; if(!cards) return;
+  var c=document.getElementById('smCardFk');
+  if(!_fkDisponivel()){ if(c)c.style.display='none'; return; }
+  _fkCss();
+  var its=_fkItens(), min=its.length?Number(its[0].p):0;
+  var _fi=null; for(var _q=0;_q<its.length&&!_fi;_q++){ if(its[_q].fotos&&its[_q].fotos.length) _fi=its[_q].fotos[0]; }
+  var h=(_fi?'<div class="ph"><img src="'+_abEsc(_fotoUrl(_fi))+'" alt="" loading="lazy" decoding="async"></div>':'<div class="ic">\ud83c\udf81</div>')
+    +'<div class="tx"><div class="tt">'+_abEsc(_fkT('tt'))+' <span style="color:var(--orange);font-size:11px;letter-spacing:1.5px;">('+_abEsc(_fkT('tg'))+')</span></div><div class="sb">'+_abEsc(_fkT('sb'))+'</div></div>'
+    +'<div class="pr">'+_abEsc(_fkT('de'))+'<b>'+_abEsc(_brl(min))+'</b></div><div class="ar">\u203a</div>';
+  if(!c){
+    c=document.createElement('div'); c.id='smCardFk'; c.className='ab-card';
+    c.setAttribute('onclick',"_smModo('fk')");
+    cards.appendChild(c);
+  }
+  if(c.getAttribute('data-h')!==h){ c.innerHTML=h; c.setAttribute('data-h',h); }
+  c.style.display='';
+}
+/* ---- o formulario ---- */
+var _FK_IMG='<svg viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="42" height="30" rx="3"/><path d="M3 29l12-11 9 8 7-6 14 12"/><circle cx="33" cy="14" r="3"/></svg>';
+function _fkMostra(on){
+  var f=document.getElementById('fkForm');
+  if(!on){ if(f)f.style.display='none'; _fkPalco(); return; }
+  var sec=document.getElementById('miniInclusoAISection');
+  var grid=document.getElementById('inclusoBrands');
+  if(!f){
+    if(!sec||!grid) return;
+    _fkCss();
+    f=document.createElement('div'); f.id='fkForm'; f.className='ab-form';
+    sec.insertBefore(f,grid.nextSibling);
+  }
+  _fkDesenha();
+  f.style.display='';
+  _fkPalco();
+}
+function _fkDesenha(){
+  var f=document.getElementById('fkForm'); if(!f) return;
+  var its=_fkItens();
+  if(_FK.sel==null||!its.some(function(x){ return String(x.id)===String(_FK.sel); })) _FK.sel=its.length?its[0].id:null;
+  /* o Padrao (o mais barato) e' o botao grande, de ponta a ponta; os outros vem menores */
+  var sz=its.map(function(it,k){
+    var on=String(it.id)===String(_FK.sel), md=_abMedida(it), g=(k===0&&its.length>1), aj=_fkAjuda(it);
+    return '<div class="o'+(g?' g':'')+(on?' sel':'')+'" data-fk-sz="'+_abEsc(it.id)+'" onclick="_fkTamanho(this.getAttribute(\'data-fk-sz\'))">'
+      +(g?'<span class="tg">'+_abEsc(_fkT('maior'))+'</span>':'')
+      +'<div class="e">'+_abEsc(_fkNomeTam(it))+'</div>'
+      +(aj?'<div class="a">'+_abEsc(aj)+'</div>':'')
+      +(md?'<div class="m">'+_abEsc(_fkT('red'))+' '+_abEsc(md)+'</div>':'')
+      +'<div class="p">'+_abEsc(_brl(it.p))+'</div></div>';
+  }).join('');
+  f.innerHTML=
+     '<div class="h">'+_abEsc(_fkT('tam'))+'</div><div class="fk-sz'+(_FK_ROT==='B'?' lista':'')+'">'+sz+'</div>'
+    +'<div class="h">'+_abEsc(_fkT('qual'))+'</div>'
+    +'<div class="ab-fl"><div class="full"><label for="fkNome">'+_abEsc(_fkT('nome'))+'</label><input id="fkNome" maxlength="80" autocomplete="off" placeholder="'+_abEsc(_fkT('ph'))+'"></div></div>'
+    +'<div class="h">'+_abEsc(_fkT('img'))+' <small>'+_abEsc(_fkT('opc'))+'</small></div>'
+    +'<div class="fk-img" id="fkImg" onclick="_fkFoto()"></div>'
+    +'<input type="file" id="fkArq" accept="image/*" style="display:none" onchange="_fkArquivo(this)">'
+    +'<div class="ab-hint">'+_abEsc(_fkT('dica'))+'</div>'
+    +'<div class="ab-price"><div class="l">'+_abEsc(_fkT('sua'))+'</div><div class="v" id="fkPreco"></div></div>'
+    +'<div class="ab-specs"><div>'+_abEsc(_fkT('s1'))+'</div><div>'+_abEsc(_fkT('s2'))+'</div><div id="fkS3"></div><div>'+_abEsc(_fkT('s4'))+'</div></div>'
+    +'<div class="ab-msg" id="fkMsg" style="display:none"></div>'
+    +'<button type="button" class="ab-btn" id="fkBtn" onclick="_fkConfirma()">'+_abEsc(_fkT('cont'))+'</button>';
+  var el=document.getElementById('fkNome');
+  if(el){ el.value=_FK.nome||''; el.addEventListener('input',function(){ _FK.nome=el.value; _fkEstado(); }); }
+  _fkPintaImg();
+  _fkEstado();
+}
+/* fotos do tamanho escolhido na caixa da esquerda (a galeria da abstrata) */
+function _fkFotosPalco(){
+  var it=_fkItemSel()||_fkItens()[0];
+  if(!it||!it.fotos||!it.fotos.length) return [];
+  return it.fotos.map(function(f){ return {url:_fotoUrl(f), legenda:String(it.n||''), ab:true}; });
+}
+function _fkPalco(){ try{ if(typeof _galMiniAplica==='function') _galMiniAplica(); }catch(e){}
+  try{ if(typeof _fpUrlSync==='function' && (_fkNaTela()||_FK_URL_POS)) _fpUrlSync(); }catch(e){} }
+var _FK_URL_POS=false;
+var _FK_SLUG='redoma-para-funko-pop';
+function _fkNaTela(){
+  try{ var f=document.getElementById('fkForm'); return !!(S&&S.smModo==='fk'&&_ehRedoma()&&f&&f.style.display!=='none'&&f.getClientRects().length); }catch(e){ return false; }
+}
+function _fkItemSel(){ var its=_fkItens(); for(var i=0;i<its.length;i++){ if(String(its[i].id)===String(_FK.sel)) return its[i]; } return null; }
+function _fkTamanho(id){
+  _FK.sel=id;
+  document.querySelectorAll('#fkForm [data-fk-sz]').forEach(function(o){ o.classList.toggle('sel',String(o.getAttribute('data-fk-sz'))===String(id)); });
+  _fkEstado();
+  _fkPalco();
+}
+function _fkCompleto(){ return !!(String(_FK.nome||'').trim()&&_fkItemSel()); }
+function _fkEstado(){
+  var it=_fkItemSel(), pv=document.getElementById('fkPreco');
+  if(pv) pv.textContent=it?_brl(it.p):'';
+  var s3=document.getElementById('fkS3'); if(s3){ var md=it?_abMedida(it):''; s3.textContent=md?_fkT('s3',md):''; s3.style.display=md?'':'none'; }
+  var b=document.getElementById('fkBtn'); if(b) b.disabled=!_fkCompleto();
+  var m=document.getElementById('fkMsg'); if(m&&_fkCompleto()) m.style.display='none';
+}
+function _fkConfirma(){
+  var it=_fkItemSel();
+  if(!_fkCompleto()){
+    var m=document.getElementById('fkMsg'); if(m){ m.textContent=_fkT('falta'); m.style.display=''; }
+    return;
+  }
+  if(!_FK.tok) _FK.tok='fk'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  var x=_FK.img; if(x) x.tok=_FK.tok;
+  var prod=Object.assign({},it);
+  delete prod._cat;
+  prod.fk={nome:String(_FK.nome).trim().slice(0,80),img:(x&&x.chave)?x.chave:'',tok:_FK.tok,tam:_fkNomeTam(it)};
+  if(!(prod.fotos&&prod.fotos.length)&&x&&x.prev) prod.fotos=[x.prev];
+  S.incBrandSel=it._cat;
+  _abreProdutoIncluso(prod,it._cat,-1);
+}
+/* ---- a imagem do fundo: sobe assim que o cliente escolhe ---- */
+function _fkFoto(){ var a=document.getElementById('fkArq'); if(a){ a.value=''; a.click(); } }
+function _fkPintaImg(){
+  var el=document.getElementById('fkImg'); if(!el) return;
+  var x=_FK.img||null;
+  el.classList.remove('ok','sobe','erro');
+  if(!x){ el.style.backgroundImage=''; el.innerHTML=_FK_IMG+'<span>'+_abEsc(_fkT('envie'))+'</span>'; return; }
+  el.style.backgroundImage='url("'+x.prev+'")';
+  if(x.erro){ el.classList.add('erro'); el.innerHTML='<span class="st">'+_abEsc(_fkT('erro'))+'</span>'; return; }
+  if(!x.chave){ el.classList.add('sobe'); el.innerHTML='<span class="st">'+_abEsc(_fkT('sobe'))+'</span>'; return; }
+  el.classList.add('ok'); el.innerHTML='<span class="st">'+_abEsc(_fkT('img'))+' \u2713 \u00b7 '+_abEsc(_fkT('troca'))+'</span>';
+}
+function _fkArquivo(inp){
+  var f=inp&&inp.files&&inp.files[0]; if(!f) return;
+  if(String(f.type||'').indexOf('image/')!==0) return;
+  var rd=new FileReader();
+  rd.onload=function(ev){
+    var src=ev.target.result;
+    /* a imagem vai impressa: sobe em ate 2400 px, que da para a parede de tras
+       de qualquer tamanho; a previa da tela e' menor */
+    _smImgReduz(src,2400,0.9,function(orig){
+      _smImgReduz(src,480,0.8,function(prev){
+        var x={prev:prev,chave:'',erro:false,n:(Date.now())};
+        _FK.img=x; _fkPintaImg();
+        _subirImagemItem(orig,function(chave){
+          if(_FK.img&&_FK.img!==x) return;   /* o cliente ja trocou esta imagem (zerada pelo carrinho nao conta: a chave ainda vai para o item) */
+          if(!chave){ x.erro=true; _fkPintaImg(); return; }
+          x.chave=chave; _fkPintaImg();
+          _fkChaveChegou(chave,x.tok||_FK.tok);
+        });
+      });
+    });
+  };
+  rd.readAsDataURL(f);
+}
+/* a imagem terminou de subir depois que o cliente ja seguiu: a chave entra no
+   produto aberto e no item do carrinho (o mesmo pedido, pelo tok -- o tok vem
+   guardado na propria imagem, porque o formulario ja pode ter sido zerado) */
+function _fkChaveChegou(chave,tok){
+  try{
+    if(!tok) return;
+    var p=S.incProduto;
+    if(p&&p.fk&&p.fk.tok===tok) p.fk.img=chave;
+    var mudou=false;
+    (window.CART||[]).forEach(function(i){
+      var a=i&&i.cfg&&i.cfg.redoma_fk;
+      if(a&&a.tok===tok){ a.img=chave; mudou=true; }
+    });
+    if(mudou&&typeof _cartSave==='function') _cartSave();
+  }catch(e){}
+}
+/* depois que um item entra no carrinho, o proximo comeca do zero (outro Funko) */
+function _fkNovo(){ _FK={sel:_FK.sel,nome:'',img:null,tok:''}; var f=document.getElementById('fkForm'); if(f&&f.style.display!=='none') _fkDesenha(); }
+/* ---- a ficha e o item do carrinho ---- */
+function _fkFicha(it,b){
+  var a=it.fk||{};
+  return '<div style="display:flex;flex-direction:column;gap:7px;">'
+    +_linProd(_abEsc(_fkT('fCat')),_abEsc(b))
+    +_linProd(_abEsc(_fkT('fTam')),_abEsc(a.tam||_fkNomeTam(it)))
+    +(_abMedida(it)?_linProd(_abEsc(_fkT('fMed')),_abEsc(_abMedida(it))):'')
+    +_linProd(_abEsc(_fkT('fFunko')),'<span style="color:#fff;">'+_abEsc(a.nome)+'</span>')
+    +_linProd(_abEsc(_fkT('fImg')),'<span style="color:'+(a.img?'#7bd67b':'rgba(255,255,255,.6)')+';">'+_abEsc(a.img?_fkT('fEnv'):_fkT('fAenv'))+'</span>')
+    +_linProd(_abEsc(_fkT('fPrazo')),_abEsc(_fkT('fDias')))
+    +'</div>'
+    +(it.desc?('<div style="margin-top:14px;color:rgba(255,255,255,.62);font-size:12.5px;line-height:1.75;white-space:pre-line;">'+_escTxt(it.desc)+'</div>'):'');
+}
+/* o pedido chega em portugues para a producao, como o resto */
+function _fkLinhas(r){
+  var a=r.fk||{};
+  return [
+    'Redoma para Funko Pop \u00b7 '+(a.tam||_fkNomeTam(r))+(_abMedida(r)?(' \u00b7 redoma '+_abMedida(r)):''),
+    'Funko: '+a.nome,
+    a.img?'Imagem do fundo: enviada pelo cliente (impress\u00e3o UV)':'Imagem do fundo: a enviar pelo cliente (WhatsApp)',
+    'Produ\u00e7\u00e3o em '+_FK_PRAZO+' dias \u00fateis'
   ];
 }
 
@@ -6728,8 +7046,10 @@ function _smEscolha(grid){
   if(_cS)_cS.style.display=_smOk?'':'none';
   if(_cP)_cP.style.gridColumn=_smOk?'':'1/-1';
   _abCard(box);
+  _fkCard(box);
   if(S.smModo==='sm'&&!_smOk) S.smModo='pronta';
   if(S.smModo==='ab'&&!_abDisponivel()) S.smModo='pronta';
+  if(S.smModo==='fk'&&!_fkDisponivel()) S.smModo='pronta';
   if(!S.smModo) S.smModo='pronta';
   _smModo(S.smModo,true);
 }
@@ -6763,11 +7083,12 @@ function _smTxtImg(){
   return ({pt:'SUA IMAGEM',en:'YOUR IMAGE',es:'TU IMAGEN',fr:'VOTRE IMAGE'})[l]||'SUA IMAGEM';
 }
 function _smModo(m,silencioso){
-  S.smModo=(m==='sm'||m==='ab')?m:'pronta';
+  S.smModo=(m==='sm'||m==='ab'||m==='fk')?m:'pronta';
   var a=document.getElementById('smCardPronta'), b=document.getElementById('smCardSm');
   if(a)a.classList.toggle('sel',S.smModo==='pronta');
   if(b)b.classList.toggle('sel',S.smModo==='sm');
   var _cA=document.getElementById('smCardAb'); if(_cA)_cA.classList.toggle('sel',S.smModo==='ab');
+  var _cF=document.getElementById('smCardFk'); if(_cF)_cF.classList.toggle('sel',S.smModo==='fk');
   var sec=document.getElementById('miniInclusoAISection');
   var rot=sec?sec.querySelector(':scope > .sec-sub'):null;   /* "Escolha a linha" */
   var grid=document.getElementById('inclusoBrands');
@@ -6777,8 +7098,19 @@ function _smModo(m,silencioso){
     if(grid)grid.style.display='none';
     if(wrap)wrap.style.display='none';
     _smMostra(false);
+    _fkMostra(false);
     _abMostra(true);
-    if(S.incProduto&&S.incProduto.sm){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
+    if(S.incProduto&&(S.incProduto.sm||S.incProduto.fk)){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
+    return;
+  }
+  if(S.smModo==='fk'){
+    if(rot)rot.style.display='none';
+    if(grid)grid.style.display='none';
+    if(wrap)wrap.style.display='none';
+    _smMostra(false);
+    _abMostra(false);
+    _fkMostra(true);
+    if(S.incProduto&&(S.incProduto.sm||S.incProduto.ab)){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
     return;
   }
   if(S.smModo==='sm'){
@@ -6786,7 +7118,8 @@ function _smModo(m,silencioso){
     if(grid)grid.style.display='none';
     if(wrap)wrap.style.display='none';
     _abMostra(false);
-    if(S.incProduto&&S.incProduto.ab){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
+    _fkMostra(false);
+    if(S.incProduto&&(S.incProduto.ab||S.incProduto.fk)){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
     _smMostra(true);
     if(!silencioso){
       var l=document.getElementById('smL');
@@ -6801,8 +7134,9 @@ function _smModo(m,silencioso){
        mais linhas a grade volta, porque ai a escolha existe. */
     _smLinhaUnica();
     _abMostra(false);
+    _fkMostra(false);
     /* saiu do sob medida com uma redoma sob medida escolhida: solta */
-    if(S.incProduto&&(S.incProduto.sm||S.incProduto.ab)){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
+    if(S.incProduto&&(S.incProduto.sm||S.incProduto.ab||S.incProduto.fk)){ S.incProduto=null; try{ calcPrice(); }catch(e){} }
   }
 }
 
@@ -6964,6 +7298,9 @@ function _smRegiaoMudou(){
     var _af=document.getElementById('abForm'); if(_af&&_af.style.display!=='none') _abDesenha();
     if(it&&it.ab){ var _n=null; _abItens().forEach(function(x){ if(String(x.id)===String(it.id)) _n=x; });
       if(_n){ it.p=_n.p; it.p_eur=_n.p_eur; } else { S.incProduto=null; S.smModo='ab'; } try{ calcPrice(); }catch(e){} }
+    var _ff=document.getElementById('fkForm'); if(_ff&&_ff.style.display!=='none') _fkDesenha();
+    if(it&&it.fk){ var _nf=null; _fkItens().forEach(function(x){ if(String(x.id)===String(it.id)) _nf=x; });
+      if(_nf){ it.p=_nf.p; it.p_eur=_nf.p_eur; } else { S.incProduto=null; S.smModo='fk'; } try{ calcPrice(); }catch(e){} }
     if(it&&it.sm){
       var moeda=_smMoeda();
       fetch(API_FUNPARTS+'/redoma-preco?l='+it.sm.l+'&p='+it.sm.p+'&a='+it.sm.a+'&moeda='+moeda,{cache:'no-store'})
