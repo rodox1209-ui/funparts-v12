@@ -7127,6 +7127,14 @@ function _smTxtImg(){
 function _smModo(m,silencioso){
   S.smModo=(m==='sm'||m==='ab'||m==='fk')?m:'pronta';
   if(!silencioso) _vfMostra(true);   /* celular: botao "ver fotos do produto" */
+  /* 14/12/2026 (pedido do Rodolfo): com o PERSONALIZE escolhido, os cartoes da
+     Miniatura abstrata e do Funko Pop somem; em qualquer outro modo voltam
+     (cada um conforme tiver produto no catalogo) */
+  try{
+    var _bx=document.getElementById('smEscolha');
+    if(S.smModo==='sm'){ ['smCardAb','smCardFk'].forEach(function(id){ var c=document.getElementById(id); if(c) c.style.display='none'; }); }
+    else if(_bx){ _abCard(_bx); _fkCard(_bx); }
+  }catch(e){}
   var a=document.getElementById('smCardPronta'), b=document.getElementById('smCardSm');
   if(a)a.classList.toggle('sel',S.smModo==='pronta');
   if(b)b.classList.toggle('sel',S.smModo==='sm');
