@@ -5415,3 +5415,70 @@ function _startOb14(){
   setTimeout(envolveRender,1300); setTimeout(envolveRender,2700);
   if(document.readyState!=='loading') setTimeout(inicia,350); else document.addEventListener('DOMContentLoaded',function(){ setTimeout(inicia,350); });
 })();
+
+/* ============ FERIAS COLETIVAS (21/12/2026) ============
+   Cartao no carrinho, acima do total (opcao B escolhida pelo Rodolfo): a
+   previsao de envio calculada na hora da compra, contando o prazo (7 dias
+   uteis; 10 para redoma com miniatura abstrata ou Funko) SEM os dias de
+   ferias. Fabrica parada de 23/12 a 04/01, volta em 05/01, Brasil e Europa.
+   Some sozinho no dia 05/01. Mesma tabela do Worker (AC_RECESSOS) e da OMS
+   (src/lib/recesso.js). Fonte so em ASCII (\u) de proposito. */
+(function(){
+  var RECESSOS=[['2026-12-23','2027-01-04']];
+  var FIM=RECESSOS[RECESSOS.length-1][1];
+  var TXT={
+    pt:{rot:'F\u00c9RIAS COLETIVAS \u00b7 23/12 A 04/01',l1:'Previs\u00e3o de envio do seu pedido: <b>at\u00e9 {d}</b>',l2:'Prazo de {n} dias \u00fateis, contado sem os dias de f\u00e9rias. Voltamos em 05/01.',dias:['dom','seg','ter','qua','qui','sex','s\u00e1b']},
+    en:{rot:'HOLIDAY BREAK \u00b7 DEC 23 \u2013 JAN 4',l1:'Your order is expected to ship <b>by {d}</b>',l2:'{n}-business-day lead time, not counting the holiday break. We\u2019re back on January 5.',dias:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']},
+    es:{rot:'VACACIONES COLECTIVAS \u00b7 23/12 AL 04/01',l1:'Previsi\u00f3n de env\u00edo de tu pedido: <b>hasta el {d}</b>',l2:'Plazo de {n} d\u00edas h\u00e1biles, contado sin los d\u00edas de vacaciones. Volvemos el 05/01.',dias:['dom','lun','mar','mi\u00e9','jue','vie','s\u00e1b']},
+    fr:{rot:'CONG\u00c9S ANNUELS \u00b7 DU 23/12 AU 04/01',l1:'Exp\u00e9dition pr\u00e9vue de votre commande : <b>au plus tard le {d}</b>',l2:'D\u00e9lai de {n} jours ouvr\u00e9s, hors cong\u00e9s. Nous reprenons le 05/01.',dias:['dim.','lun.','mar.','mer.','jeu.','ven.','sam.']}
+  };
+  function reg(){ try{ return (window.FP&&FP.region)||'BR'; }catch(e){ return 'BR'; } }
+  function lang(){ try{ return (window.FP&&FP.lang)||'pt'; }catch(e){ return 'pt'; } }
+  function hoje(){
+    try{ return new Date().toLocaleDateString('en-CA',{timeZone:(reg()==='BR'?'America/Sao_Paulo':'Europe/Brussels')}).slice(0,10); }
+    catch(e){ return new Date().toISOString().slice(0,10); }
+  }
+  function noRec(s){ for(var i=0;i<RECESSOS.length;i++){ if(s>=RECESSOS[i][0]&&s<=RECESSOS[i][1])return true; } return false; }
+  function util(d){ var w=d.getUTCDay(); return w!==0&&w!==6&&!noRec(d.toISOString().slice(0,10)); }
+  function soma(ymd,n){ var d=new Date(ymd+'T12:00:00Z'),k=0,g=0; while(k<n&&g++<3660){ d.setUTCDate(d.getUTCDate()+1); if(util(d))k++; } return d; }
+  function prazo(){
+    var n=7;
+    try{ (window.CART||[]).forEach(function(i){ var c=i&&i.cfg; if(c&&(c.redoma_ab||c.redoma_fk))n=10; }); }catch(e){}
+    return n;
+  }
+  function garante(){
+    try{
+      var foot=document.getElementById('cartFoot'); if(!foot)return;
+      var el=document.getElementById('fpFerias');
+      var cart=window.CART||[], h=hoje();
+      var tira=function(){ if(el&&el.parentNode)el.parentNode.removeChild(el); };
+      if(h>FIM||!cart.length){ tira(); return; }
+      var n=prazo(), d=soma(h,n), s=d.toISOString().slice(0,10);
+      if(s<=RECESSOS[0][0]){ tira(); return; }        /* sai antes das ferias: nada a avisar */
+      var lg=lang(), T=TXT[lg]||TXT.pt, k=lg+'|'+s+'|'+n;
+      if(el&&el.getAttribute('data-k')===k&&foot.firstChild===el)return;
+      if(!el){ el=document.createElement('div'); el.id='fpFerias'; }
+      el.setAttribute('data-k',k);
+      el.setAttribute('style','margin:0 0 12px;padding:12px 14px;border:1px solid rgba(240,122,26,.55);border-radius:12px;background:rgba(240,122,26,.08);text-align:left');
+      var dia=T.dias[d.getUTCDay()]+', '+s.slice(8,10)+'/'+s.slice(5,7);
+      el.innerHTML='<div style="font:800 10.5px/1.3 Arial,sans-serif;letter-spacing:.14em;color:var(--orange,#f07a1a)">'+T.rot+'</div>'+
+        '<div style="color:#f2f2f2;font:13.5px/1.45 Arial,sans-serif;margin-top:5px">'+T.l1.replace('{d}',dia)+'</div>'+
+        '<div style="color:#9d9d9d;font:11.5px/1.45 Arial,sans-serif;margin-top:3px">'+T.l2.replace('{n}',String(n))+'</div>';
+      if(foot.firstChild!==el)foot.insertBefore(el,foot.firstChild);
+    }catch(e){}
+  }
+  window._fpFeriasGarante=garante;
+  function liga(){
+    var p=document.getElementById('cartPanel');
+    if(p&&window.MutationObserver&&!p.__fpFer){
+      p.__fpFer=1;
+      var pend=false;
+      new MutationObserver(function(){ if(pend)return; pend=true; setTimeout(function(){ pend=false; garante(); },30); }).observe(p,{childList:true,subtree:true});
+    }
+    garante();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',liga); else liga();
+  setTimeout(liga,1500);
+  /* idioma, regiao ou a virada do dia mudam sem mexer no carrinho */
+  setInterval(function(){ if(hoje()<=FIM)garante(); },2500);
+})();
