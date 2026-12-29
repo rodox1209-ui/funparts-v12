@@ -49,3 +49,38 @@
     if(vez) return; vez=setTimeout(function(){ vez=0; try{ window._mostraTotal(); }catch(e){} },30);
   }).observe(et,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['style','class']});
 })();
+/* AMOSTRA DO ACRILICO BRILHO UV (29/12/2026, escolha do Rodolfo): no LEGO a faixa
+   mostra a arte do carro escolhido, e segue o layout que o cliente marcar.
+   Modelo sem arte propria e quadros para miniaturas ficam com a amostra neutra,
+   que e' o padrao do estudio.css. So troca a figura: nada da escolha muda. */
+(function(){
+  var ped='';
+  function arte(){
+    if(typeof S==='undefined'||!S||S.tipo!=='lego'||!S.legoModel) return '';
+    var db=(typeof LEGO_FUNDOS_DB!=='undefined'&&LEGO_FUNDOS_DB&&LEGO_FUNDOS_DB[S.legoModel])||{};
+    var fx=(typeof MODEL_FUNDO_LAYOUTS!=='undefined'&&MODEL_FUNDO_LAYOUTS[S.legoModel])||{};
+    var l=(db.brilho&&db.brilho.length)?db.brilho.map(function(e){return _fotoUrl(e.img);})
+        :(fx['f-uv']||[]).map(function(e){return e.preview;});
+    if(S.fundo==='f-uv'&&l.indexOf(S.fundoLayoutPreview)>=0) return S.fundoLayoutPreview;
+    return l[0]||'';
+  }
+  function pinta(){
+    try{
+      var u=document.querySelector('#step-4 .sw-uv'); if(!u) return;
+      var a=arte(); if(a===ped) return; ped=a;
+      if(!a){ u.classList.remove('com-arte'); return; }
+      /* so troca depois de a foto chegar; se ela falhar, fica a neutra */
+      var i=new Image();
+      i.onload=function(){ if(ped!==a) return; u.style.setProperty('--arte','url("'+i.src+'")'); u.classList.add('com-arte'); };
+      i.onerror=function(){ if(ped===a){ ped=''; u.classList.remove('com-arte'); } };
+      i.src=a;
+    }catch(e){}
+  }
+  ['goStep','selFundo','selLegoModel','renderFundoLayouts'].forEach(function(nome){
+    var o=window[nome]; if(typeof o!=='function') return;
+    window[nome]=function(){ var r=o.apply(this,arguments); pinta(); return r; };
+  });
+  document.addEventListener('click',function(e){
+    if(e.target&&e.target.closest&&e.target.closest('#fundoLayoutOpts .layout-row')) pinta();
+  });
+})();
