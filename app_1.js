@@ -2937,6 +2937,39 @@ function _topviewAjuste(nome){
 }
 function _topviewEscala(nome){ return _topviewAjuste(nome).escala; }
 try{ window._topviewEscala=_topviewEscala; window._topviewAjuste=_topviewAjuste; }catch(e){}
+/* VALOR COMECA EM ZERO (29/12/2026, pedido do Rodolfo): na tela inicial o total e'
+   zero e so aparece valor quando ha produto escolhido; voltou ao inicio, zera.
+   Muda so o que a barra mostra: S._total, resumo, carrinho e eventos nao mudam.
+     Tipo -> zero | LEGO -> valor do modelo marcado
+     Miniaturas: escolhas e catalogo -> zero ate escolher o quadro
+     Miniaturas: personalize com IA -> valor do quadro
+     Redomas -> zero, ou o valor que o formulario aberto ja mostra */
+function _valorTela(txt){
+  try{
+    var s=document.querySelectorAll('.cfg-sec'), n=0, i;
+    for(i=0;i<s.length;i++) if(s[i].classList.contains('active')){ n=i; break; }
+    if(n===0) return _brl(0);
+    if(n!==1||S.tipo!=='mini') return txt;
+    if(_ehRedoma()){
+      var f=[['abForm','abPreco'],['fkForm','fkPreco'],['smForm','smPreco']];
+      for(i=0;i<f.length;i++){
+        var q=document.getElementById(f[i][0]), e=document.getElementById(f[i][1]);
+        if(!q||!q.getClientRects().length) continue;
+        var t=(e&&e.getClientRects().length)?String(e.__bfOrig||e.textContent||'').trim():'';
+        return /\d/.test(t)?t:_brl(0);
+      }
+      return S.incProduto?txt:_brl(0);
+    }
+    if(S.incProduto||S.tela1==='apenas') return txt;
+    return _brl(0);
+  }catch(e){ return txt; }
+}
+function _mostraTotal(){
+  var t=_valorTela(null); if(t==null) return;
+  ['pvPrice','mobBarPrice','deskBarPrice'].forEach(function(id){
+    var e=document.getElementById(id); if(e&&e.textContent!==t) e.textContent=t;
+  });
+}
 function calcPrice(){
   /* os selos acompanham a moeda da regiao mesmo quando a conta para mais cedo (redoma, produto pronto) */
   try{ _precoFundoCartoes(); _precoOpcionais(); }catch(e){}
@@ -2945,7 +2978,7 @@ function calcPrice(){
      caia no caminho do quadro. Enquanto nao ha escolha, nao ha total. */
   if(_ehRedoma() && !S.incProduto){
     S._total=0;
-    var _tr='\u2014';
+    var _tr=_valorTela('\u2014');
     setEl('pvPrice',_tr);
     var _mbr=document.getElementById('mobBarPrice'); if(_mbr)_mbr.textContent=_tr;
     var _dbr=document.getElementById('deskBarPrice'); if(_dbr)_dbr.textContent=_tr;
@@ -2954,7 +2987,7 @@ function calcPrice(){
   // Produto pronto do catalogo: o preco e o do proprio produto
   if(S.tipo==='mini' && S.miniChoice==='incluso' && S.incProduto){
     S._total=S.incProduto.p;
-    var _f=_brl(S.incProduto.p);
+    var _f=_valorTela(_brl(S.incProduto.p));
     setEl('pvPrice',_f);
     var _mb=document.getElementById('mobBarPrice'); if(_mb)_mb.textContent=_f;
     var _db=document.getElementById('deskBarPrice'); if(_db)_db.textContent=_f;
@@ -2988,7 +3021,7 @@ function calcPrice(){
   S.relOptsExtra=_fpRelSoma();
   base+=S.relOptsExtra+S.customExtra;
   S._total=base;
-  const fmtd=_brl(base);
+  const fmtd=_valorTela(_brl(base));
   setEl('pvPrice',fmtd);
   // Atualiza barra inferior em tempo real
   const mob=document.getElementById('mobBarPrice');
@@ -8132,7 +8165,14 @@ function _fzPu(e){
 }
 /* --- computador: lupa dentro da propria foto --- */
 function _fzLupa(img,cx,cy){
-  var r=img.getBoundingClientRect(); if(!r.width||!r.height) return;
+  var r0=img.getBoundingClientRect(), nw=img.naturalWidth, nh=img.naturalHeight;
+  if(!r0.width||!r0.height||!img.complete||!nw||!nh){ _fzLupaSai(); return; }
+  /* 29/12/2026: a caixa da foto pode ser mais larga que a imagem (object-fit:contain,
+     layout de janela estreita). A lupa usa so a area pintada, na proporcao da foto;
+     antes ela esticava a imagem para o tamanho da caixa inteira. */
+  var k=Math.min(r0.width/nw,r0.height/nh), r={width:nw*k,height:nh*k};
+  r.left=r0.left+(r0.width-r.width)/2; r.top=r0.top+(r0.height-r.height)/2;
+  if(cx<r.left||cx>r.left+r.width||cy<r.top||cy>r.top+r.height){ _fzLupaSai(); return; }
   var l=document.getElementById('fzLens');
   if(!l){ _fzCss(); l=document.createElement('div'); l.id='fzLens'; document.body.appendChild(l); }
   var src=img.currentSrc||img.src;
@@ -8151,6 +8191,7 @@ document.addEventListener('mousemove',function(e){
   if(t&&_FZ_IDS[t.id]&&t.tagName==='IMG') _fzLupa(t,e.clientX,e.clientY); else _fzLupaSai();
 },true);
 window.addEventListener('scroll',_fzLupaSai,true);
+window.addEventListener('resize',_fzLupaSai);
 document.addEventListener('click',function(e){
   var t=e.target;
   if(t&&_FZ_IDS[t.id]&&t.tagName==='IMG'){ e.preventDefault(); _fzAbre(t); }
