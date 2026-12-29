@@ -312,3 +312,5 @@ html[data-uv="2"] .sw-uv::after{background:linear-gradient(112deg,rgba(255,255,2
 html[data-uv="3"] .sw-uv{display:flex;gap:0;background:#0E2A47!important}
 html[data-uv="3"] .sw-uv i{flex:1;margin:0 -5px;background:center 42%/cover no-repeat;clip-path:polygon(22% 0,100% 0,78% 100%,0 100%)}
 html[data-uv="3"] .sw-uv i:first-child{margin-left:-12px}html[data-uv="3"] .sw-uv i:last-child{margin-right:-12px}
+html[data-uv] #step-4 .ochk{z-index:2}
+html[data-uv="1"] .sw-uv{background-size:116% auto,auto!important}
