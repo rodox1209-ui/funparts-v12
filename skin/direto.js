@@ -35,3 +35,17 @@
     }catch(err){}
   });
 })();
+/* VALOR COMECA EM ZERO (29/12/2026): a regra esta no app_1.js (_valorTela, junto
+   do calcPrice). Aqui so se pede para refazer o total quando a tela muda. */
+(function(){
+  if(typeof window.calcPrice!=='function'||typeof window._mostraTotal!=='function') return;
+  ['goStep','selMiniChoice','selApenasCaminho','backToMiniChoice'].forEach(function(nome){
+    var o=window[nome]; if(typeof o!=='function') return;
+    window[nome]=function(){ var r=o.apply(this,arguments); try{ window.calcPrice(); }catch(e){} return r; };
+  });
+  /* formularios das redomas (miniatura abstrata, Funko, sob medida) */
+  var et=document.getElementById('step-1'), vez=0;
+  if(et&&window.MutationObserver) new MutationObserver(function(){
+    if(vez) return; vez=setTimeout(function(){ vez=0; try{ window._mostraTotal(); }catch(e){} },30);
+  }).observe(et,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['style','class']});
+})();
