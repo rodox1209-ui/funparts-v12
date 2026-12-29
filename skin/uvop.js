@@ -1,6 +1,7 @@
 /* SO TESTE (branch opcoes-uv): ?carro=Red Bull F1&marca=Formula 1&uv=1|2|3 abre a etapa Fundo com a opcao de amostra. */
 (function(){
  var q=new URLSearchParams(location.search), op=q.get('uv'), carro=q.get('carro'), marca=q.get('marca'); if(!op) return;
+ try{ if(localStorage.getItem('fp_lang')!=='pt'||localStorage.getItem('fp_region')!=='BR'){ localStorage.setItem('fp_lang','pt');localStorage.setItem('fp_region','BR');localStorage.setItem('fp_region_auto','0');location.reload();return; } }catch(e){}
  document.documentElement.setAttribute('data-uv',op);
  function art(n,t,i){var f=LEGO_FUNDOS_DB&&LEGO_FUNDOS_DB[n];f=f&&f[t];return f&&f[i||0]?_fotoUrl(f[i||0].img):'';}
  var n=0,iv=setInterval(function(){
