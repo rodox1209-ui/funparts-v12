@@ -277,3 +277,8 @@ html[data-skin] #fpCk .cktg:not(.on){background:#A9B8C6!important}
 .est-scene{-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent)}
 @media(max-width:720px){html[data-skin] .novaPersona-btn{max-width:calc(100vw - 206px);overflow:hidden}html[data-skin] .novaPersona-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en][data-l=fr] .novaPersona-btn{font-size:11px!important;padding-left:9px!important;padding-right:9px!important;gap:5px!important}}
 @media(max-width:360px){html[data-skin] .novaPersona-btn{font-size:11px!important;padding-left:9px!important;padding-right:9px!important;gap:5px!important;max-width:calc(100vw - 192px)}}
+/* barras de rolagem discretas */
+html[data-skin],html[data-skin] *{scrollbar-width:thin;scrollbar-color:rgba(14,42,71,.28) transparent}
+html[data-skin] :is(.prog-wrap,.prog-steps){scrollbar-width:none}
+html[data-skin] :is(.prog-wrap,.prog-steps)::-webkit-scrollbar{display:none}
+html[data-skin] #mOwnCard~div,html[data-skin] #step-2 .tcard+div{margin-top:12px}
