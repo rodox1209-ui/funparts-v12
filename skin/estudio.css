@@ -303,3 +303,12 @@ html[data-skin] :is(#catThumbs,#abThumbs) img{flex:0 1 74px!important;min-width:
 @media(min-width:861px) and (max-height:760px){html[data-skin] .pv-panel{overflow:hidden auto!important}}
 /* janela que ficou estreita depois de a galeria ser montada: mesma altura do celular */
 @media(max-width:720px){html[data-skin] :is(#catMainPhoto,#abMainPhoto){max-height:46vh!important}}
+/* TESTE opcoes-uv */
+html[data-uv] .sw-uv{position:relative;overflow:hidden}
+html[data-uv="1"] .sw-uv{background:center 42%/cover no-repeat var(--arte,none),#C9D5DF!important}
+html[data-uv] .sw-uv::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(112deg,rgba(255,255,255,0) 14%,rgba(255,255,255,.62) 15%,rgba(255,255,255,.2) 31%,rgba(255,255,255,0) 32%,rgba(255,255,255,0) 37%,rgba(255,255,255,.34) 38%,rgba(255,255,255,.12) 43%,rgba(255,255,255,0) 44%),linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 34%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+html[data-uv="2"] .sw-uv{background:linear-gradient(100deg,#F7FAFC 0%,#C3D2DE 38%,#8FA5B7 62%,#DCE6ED 100%)!important}
+html[data-uv="2"] .sw-uv::after{background:linear-gradient(112deg,rgba(255,255,255,0) 14%,rgba(255,255,255,.95) 15%,rgba(255,255,255,.4) 31%,rgba(255,255,255,0) 32%,rgba(255,255,255,0) 37%,rgba(255,255,255,.7) 38%,rgba(255,255,255,.3) 43%,rgba(255,255,255,0) 44%),linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,0) 40%)}
+html[data-uv="3"] .sw-uv{display:flex;gap:0;background:#0E2A47!important}
+html[data-uv="3"] .sw-uv i{flex:1;margin:0 -5px;background:center 42%/cover no-repeat;clip-path:polygon(22% 0,100% 0,78% 100%,0 100%)}
+html[data-uv="3"] .sw-uv i:first-child{margin-left:-12px}html[data-uv="3"] .sw-uv i:last-child{margin-right:-12px}
