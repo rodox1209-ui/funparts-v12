@@ -231,9 +231,8 @@ html[data-skin] .est-q img{display:block;width:100%;height:100%;border-radius:0;
 @keyframes estb{0%{transform:translateX(-110%)}28%,100%{transform:translateX(110%)}}
 @keyframes estl{from{transform:translateX(-40px)}to{transform:translateX(70px)}}
 @media(min-width:721px){
-html[data-skin]{--esth:calc(100vh - 176px)}
-html[data-skin] .fp-slide{height:var(--esth);min-height:560px}
-html[data-skin] .est-scene{min-height:560px}
+html[data-skin]{--esth:max(380px,calc(100vh - 176px))}
+html[data-skin] .fp-slide{height:var(--esth)}
 html[data-skin] .pv-panel{padding:0 0 0!important;justify-content:flex-start!important}
 html[data-skin] #legoPreviewWrap{padding-top:18px}
 html[data-skin] #legoPreviewWrap>div:nth-child(2){max-height:calc(100vh - 336px)!important}
@@ -292,3 +291,12 @@ html[data-skin] #step-7 button{border-radius:var(--rb)!important}
 html[data-skin] .cart-head{background:#fff!important}
 html[data-skin] .fr-b{border-radius:14px!important}
 html[data-skin] .fr-b .fr-th span.mais::after{background:rgba(14,42,71,.55);color:#fff}
+
+/* foto do produto + miniaturas da galeria sempre inteiras na altura da janela (29/12/2026) */
+@media(min-width:721px){
+html[data-skin] :is(#catMainPhoto,#abMainPhoto){max-height:max(220px,min(682px,calc(100vh - var(--hdr-offset,165px) - 116px)))!important}
+html[data-skin] :is(#catThumbs,#abThumbs){flex-wrap:nowrap!important}
+html[data-skin] :is(#catThumbs,#abThumbs) img{flex:0 1 74px!important;min-width:0}
+}
+/* janela baixa: o que passar da altura rola dentro do painel, em vez de ficar cortado */
+@media(min-width:861px) and (max-height:760px){html[data-skin] .pv-panel{overflow:hidden auto!important}}
