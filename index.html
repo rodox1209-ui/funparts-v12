@@ -1,5 +1,5 @@
 <!DOCTYPE html><!-- v2.1 -->
-<html lang="pt-BR">
+<html lang="pt-BR" data-skin="estudio">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -157,6 +157,7 @@
 })(window,document);
 </script>
 <!-- Fim Meta Pixel -- Funparts -->
+<link rel="stylesheet" href="skin/estudio.css?v=1">
 </head>
 <body>
 <!-- Meta Pixel -- Funparts: parte para quem esta com JavaScript desligado -->
@@ -347,6 +348,7 @@ alt=""/></noscript>
            ================================================================ -->
       <div class="fp-car" id="fpCar">
         <div class="fp-track" id="fpTrack">
+        <div class="fp-slide est-scene"><i class="est-luz"></i><div class="est-w notranslate" aria-hidden="true"><b lang="pt">Quadros</b><b lang="en">Frames</b><b lang="es">Cuadros</b><b lang="fr">Cadres</b></div><div class="est-q est-q2"><img src="skin/cena-2.webp" alt="" draggable="false"></div><div class="est-q est-q3"><img src="skin/cena-3.webp" alt="" draggable="false"></div><div class="est-q est-q1"><img src="skin/cena-1.webp" alt="" draggable="false"></div></div>
         <div class="fp-slide"><img src="images/img_002.webp" alt="Linha completa de quadros" loading="lazy" draggable="false"></div>
         <div class="fp-slide"><img src="images/produto_2.jpg" alt="Montado na parede" loading="lazy" draggable="false"></div>
         <div class="fp-slide"><img src="images/produto_4.jpg" alt="Acabamento e profundidade" loading="lazy" draggable="false"></div>
@@ -477,7 +479,7 @@ alt=""/></noscript>
   <div class="toggle2">
     <div class="tcard sel" id="tLego" onclick="selectTipo('lego')">
       <div class="ticon">Ã°ÂÂ§Â±</div>
-      <div class="ttitle">QUADROS PARA LEGO</div>
+      <div class="ttitle">Quadros para LEGO</div>
       <div class="tdesc">Quadros para sets LEGO Technic, Creator, Icons e F1</div>
     </div>
     <div class="tcard" id="tMini" onclick="selectTipo('mini')">
@@ -1174,7 +1176,7 @@ alt=""/></noscript>
   </div>
 </div>
 <script src="app_2.js"></script>
-<script src="fp_addons.js?v=31"></script>
+<script src="fp_addons.js?v=32"></script>
 <script>
 /* ===================== CARROSSEL DA ETAPA 1 =====================
    Le a lista de fotos em <WORKER>/carrossel. Se o endpoint ainda nao
@@ -1271,7 +1273,8 @@ alt=""/></noscript>
                 '" loading="lazy" draggable="false"></div>';
         }
         if(!html)return;
-        track.innerHTML=html;
+        var cena=track.querySelector('.est-scene');/* skin Estudio: a cena de abertura fica sempre como a primeira */
+        track.innerHTML=(cena?cena.outerHTML:'')+html;
         para();montaDots();ir(0);anda();
       }).catch(function(){/* endpoint ainda nao existe: segue com as de reserva */});
     }catch(e){}

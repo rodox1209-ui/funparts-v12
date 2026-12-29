@@ -434,6 +434,7 @@ if(typeof window.iniciarNovaPersonalizacao!=='function'){
   T("Qual \u00e9 o seu colecion\u00e1vel? Tudo come\u00e7a aqui.","What's your collectible? It all starts here.","\u00bfCu\u00e1l es tu coleccionable? Todo empieza aqu\u00ed.","Quel est votre objet de collection ? Tout commence ici.");
   T("Qual \u00c3\u0083\u00c2\u00a9 o seu colecion\u00c3\u0083\u00c2\u00a1vel? Tudo come\u00c3\u0083\u00c2\u00a7a aqui.","What's your collectible? It all starts here.","\u00bfCu\u00e1l es tu coleccionable? Todo empieza aqu\u00ed.","Quel est votre objet de collection ? Tout commence ici.");
   T("QUADROS PARA LEGO","FRAMES FOR LEGO","CUADROS PARA LEGO","CADRES POUR LEGO");
+  T("Quadros para LEGO","Frames for LEGO","Cuadros para LEGO","Cadres pour LEGO");
   T("Quadros para sets LEGO Technic, Creator, Icons e F1","Frames for LEGO Technic, Creator, Icons and F1 sets","Cuadros para sets LEGO Technic, Creator, Icons y F1","Cadres pour sets LEGO Technic, Creator, Icons et F1");
   T("Quadros para Miniaturas","Frames for Models","Cuadros para Miniaturas","Cadres pour Miniatures");
   T("Die-cast em escalas 1:12, 1:18, 1:24 e 1:43","Die-cast in 1:12, 1:18, 1:24 and 1:43 scales","Die-cast en escalas 1:12, 1:18, 1:24 y 1:43","Die-cast aux \u00e9chelles 1:12, 1:18, 1:24 et 1:43");
@@ -951,7 +952,7 @@ window._priceFix={ran:true};
     el=q('.cart-note'); if(el)el.textContent=t('cart.note');
     el=q('#cartFoot .btn-cart-go'); if(el)el.textContent=t('cart.checkout');
     el=q('#cartFoot .btn-cart-more'); if(el)el.textContent=t('cart.more');
-    document.documentElement.lang=(FP.lang==='pt'?'pt-BR':'en');
+    document.documentElement.lang=(FP.lang==='pt'?'pt-BR':'en'); document.documentElement.setAttribute('data-l',FP.lang);
     if(typeof _cartRender==='function'){try{_cartRender();}catch(e){}}
     atualizaSeletor();
     atualizaFreteLabels();
